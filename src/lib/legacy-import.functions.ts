@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logAudit } from "@/lib/audit.server";
 import { currentRegistrationDate } from "@/lib/validation/candidate-registration-date";
 import { isLegacyImportOpen, LEGACY_IMPORT_MAX_ROWS, parseRows } from "@/lib/import/legacy-import";
+import { readAllRows } from "@/lib/import/read-all-rows";
 
 const schema = z.object({
   kind: z.enum(["candidatos", "colaboradores"]),
@@ -27,7 +28,9 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       const { rows, missing } = parseRows("candidatos", data.text);
       if (missing.length) throw new Error("Colunas obrigatórias ausentes.");
       if (rows.length > LEGACY_IMPORT_MAX_ROWS) throw new Error(`Máximo de ${LEGACY_IMPORT_MAX_ROWS} linhas por vez.`);
-      const { data: existing, error } = await supabase.from("candidates").select("cpf").not("cpf", "is", null);
+      const { data: existing, error } = await readAllRows((from, to) =>
+        supabase.from("candidates").select("cpf").not("cpf", "is", null).order("id").range(from, to)
+      );
       if (error) throw new Error("Não foi possível conferir os cadastros existentes.");
       const cpfs = new Set((existing ?? []).map((c) => (c.cpf ?? "").replace(/\D/g, "")));
       const toInsert = [];
@@ -51,7 +54,9 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       const { rows, missing } = parseRows("colaboradores", data.text);
       if (missing.length) throw new Error("Colunas obrigatórias ausentes.");
       if (rows.length > LEGACY_IMPORT_MAX_ROWS) throw new Error(`Máximo de ${LEGACY_IMPORT_MAX_ROWS} linhas por vez.`);
-      const { data: existing, error } = await supabase.from("employees").select("matricula_esocial, cpf");
+      const { data: existing, error } = await readAllRows((from, to) =>
+        supabase.from("employees").select("matricula_esocial, cpf").order("id").range(from, to)
+      );
       if (error) throw new Error("Não foi possível conferir os cadastros existentes.");
       const mats = new Set((existing ?? []).map((e) => (e.matricula_esocial ?? "").trim().toLowerCase()).filter(Boolean));
       const cpfs = new Set((existing ?? []).map((e) => (e.cpf ?? "").replace(/\D/g, "")).filter(Boolean));

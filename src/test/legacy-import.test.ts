@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isLegacyImportOpen, parseRows, toIsoDate } from "@/lib/import/legacy-import";
+import { readAllRows } from "@/lib/import/read-all-rows";
 
 describe("importação de cadastros antigos", () => {
   it("fica disponível só até o prazo", () => {
@@ -19,5 +20,22 @@ describe("importação de cadastros antigos", () => {
   });
   it("aponta colunas obrigatórias ausentes", () => {
     expect(parseRows("candidatos", "Nome;CPF\nAna;").missing).toEqual(["data_cadastro"]);
+  });
+  it("reconhece CPFs e matrículas existentes depois dos primeiros 500 cadastros", async () => {
+    const saved = Array.from({ length: 1001 }, (_, index) => ({
+      cpf: index === 1000 ? "52998224725" : String(index + 1).padStart(11, "0"),
+      matricula_esocial: index === 1000 ? "MAT-1001" : `MAT-${index + 1}`,
+    }));
+    const ranges: number[][] = [];
+    const { data, error } = await readAllRows(async (from, to) => {
+      ranges.push([from, to]);
+      return { data: saved.slice(from, to + 1), error: null };
+    });
+
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1001);
+    expect(new Set((data ?? []).map((row) => row.cpf)).has("52998224725")).toBe(true);
+    expect(new Set((data ?? []).map((row) => row.matricula_esocial)).has("MAT-1001")).toBe(true);
+    expect(ranges).toEqual([[0, 499], [500, 999], [1000, 1499]]);
   });
 });
