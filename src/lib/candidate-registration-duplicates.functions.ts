@@ -6,10 +6,10 @@ import { candidateRegistrationAddress, registrationDuplicateReasons } from "@/li
 export const checkCandidateRegistrationDuplicates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
-    full_name: z.string().max(160).default(""),
-    phone: z.string().max(40).default(""),
-    email: z.string().max(255).default(""),
-    endereco: z.string().max(500).default(""),
+    full_name: z.string().default("").transform((v) => v.slice(0, 160)),
+    phone: z.string().default("").transform((v) => v.slice(0, 160)),
+    email: z.string().default("").transform((v) => v.slice(0, 255)),
+    endereco: z.string().default("").transform((v) => v.slice(0, 500)),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: isHr, error: roleError } = await context.supabase.rpc("is_hr", { _user_id: context.userId });
