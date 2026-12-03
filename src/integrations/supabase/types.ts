@@ -27,6 +27,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -71,9 +72,10 @@ export type Database = {
           entity_id: string | null
           id: string
           ip_address: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_role?: string | null
@@ -83,7 +85,7 @@ export type Database = {
           entity_id?: string | null
           id?: string
           ip_address?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           user_agent?: string | null
         }
         Update: {
@@ -95,7 +97,7 @@ export type Database = {
           entity_id?: string | null
           id?: string
           ip_address?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           user_agent?: string | null
         }
         Relationships: []
@@ -110,6 +112,7 @@ export type Database = {
           note: string | null
           to_stage: Database["public"]["Enums"]["candidate_stage"]
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           candidate_id: string
@@ -155,7 +158,7 @@ export type Database = {
           departamento: string | null
           email: string | null
           estado_civil: string | null
-          form_data: Json
+          form_data: NonNullable<Json>
           full_name: string
           id: string
           indicacao_colaborador: string | null
@@ -188,6 +191,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           access_token?: string
           admitido?: string | null
@@ -204,7 +208,7 @@ export type Database = {
           departamento?: string | null
           email?: string | null
           estado_civil?: string | null
-          form_data?: Json
+          form_data?: NonNullable<Json>
           full_name: string
           id?: string
           indicacao_colaborador?: string | null
@@ -253,7 +257,7 @@ export type Database = {
           departamento?: string | null
           email?: string | null
           estado_civil?: string | null
-          form_data?: Json
+          form_data?: NonNullable<Json>
           full_name?: string
           id?: string
           indicacao_colaborador?: string | null
@@ -292,8 +296,8 @@ export type Database = {
         Row: {
           candidate_id: string
           created_at: string
-          documents: Json
-          fields: Json
+          documents: NonNullable<Json>
+          fields: NonNullable<Json>
           id: string
           note: string | null
           requested_by: string | null
@@ -301,11 +305,12 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           created_at?: string
-          documents?: Json
-          fields?: Json
+          documents?: NonNullable<Json>
+          fields?: NonNullable<Json>
           id?: string
           note?: string | null
           requested_by?: string | null
@@ -316,8 +321,8 @@ export type Database = {
         Update: {
           candidate_id?: string
           created_at?: string
-          documents?: Json
-          fields?: Json
+          documents?: NonNullable<Json>
+          fields?: NonNullable<Json>
           id?: string
           note?: string | null
           requested_by?: string | null
@@ -347,6 +352,7 @@ export type Database = {
           rg: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           candidate_id: string
@@ -384,7 +390,7 @@ export type Database = {
           analysis: Json | null
           analysis_error: string | null
           analysis_status: string | null
-          answers: Json
+          answers: NonNullable<Json>
           candidate_id: string | null
           completed_at: string | null
           created_at: string
@@ -403,11 +409,12 @@ export type Database = {
           token: string
           token_expires_at: string
         }
+        ComputedFields: never
         Insert: {
           analysis?: Json | null
           analysis_error?: string | null
           analysis_status?: string | null
-          answers?: Json
+          answers?: NonNullable<Json>
           candidate_id?: string | null
           completed_at?: string | null
           created_at?: string
@@ -430,7 +437,7 @@ export type Database = {
           analysis?: Json | null
           analysis_error?: string | null
           analysis_status?: string | null
-          answers?: Json
+          answers?: NonNullable<Json>
           candidate_id?: string | null
           completed_at?: string | null
           created_at?: string
@@ -469,7 +476,7 @@ export type Database = {
       document_requirements: {
         Row: {
           company_id: string | null
-          condition: Json
+          condition: NonNullable<Json>
           created_at: string
           document_type: Database["public"]["Enums"]["document_type"]
           id: string
@@ -477,9 +484,10 @@ export type Database = {
           label: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
-          condition?: Json
+          condition?: NonNullable<Json>
           created_at?: string
           document_type: Database["public"]["Enums"]["document_type"]
           id?: string
@@ -489,7 +497,7 @@ export type Database = {
         }
         Update: {
           company_id?: string | null
-          condition?: Json
+          condition?: NonNullable<Json>
           created_at?: string
           document_type?: Database["public"]["Enums"]["document_type"]
           id?: string
@@ -514,6 +522,7 @@ export type Database = {
           type: Database["public"]["Enums"]["document_type"]
           uploaded_at: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           deleted_at?: string | null
@@ -569,6 +578,7 @@ export type Database = {
           storage_path: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           employee_id: string
@@ -600,16 +610,17 @@ export type Database = {
       employee_history: {
         Row: {
           actor_user_id: string | null
-          changes: Json
+          changes: NonNullable<Json>
           created_at: string
           description: string
           employee_id: string
           id: string
           kind: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
-          changes?: Json
+          changes?: NonNullable<Json>
           created_at?: string
           description: string
           employee_id: string
@@ -618,7 +629,7 @@ export type Database = {
         }
         Update: {
           actor_user_id?: string | null
-          changes?: Json
+          changes?: NonNullable<Json>
           created_at?: string
           description?: string
           employee_id?: string
@@ -657,7 +668,7 @@ export type Database = {
           phone: string | null
           pis: string | null
           position: string | null
-          profile_data: Json
+          profile_data: NonNullable<Json>
           rg: string | null
           salary: number | null
           sexo: string | null
@@ -668,6 +679,7 @@ export type Database = {
           updated_at: string
           work_schedule: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           admission_date: string
@@ -689,7 +701,7 @@ export type Database = {
           phone?: string | null
           pis?: string | null
           position?: string | null
-          profile_data?: Json
+          profile_data?: NonNullable<Json>
           rg?: string | null
           salary?: number | null
           sexo?: string | null
@@ -721,7 +733,7 @@ export type Database = {
           phone?: string | null
           pis?: string | null
           position?: string | null
-          profile_data?: Json
+          profile_data?: NonNullable<Json>
           rg?: string | null
           salary?: number | null
           sexo?: string | null
@@ -759,6 +771,7 @@ export type Database = {
           terms_version: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           candidate_id: string
@@ -812,6 +825,7 @@ export type Database = {
           subject: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           channel: string
@@ -847,6 +861,7 @@ export type Database = {
           sent_by: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id?: string | null
           channel: string
@@ -881,6 +896,33 @@ export type Database = {
           },
         ]
       }
+      notification_reads: {
+        Row: {
+          notification_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          notification_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          notification_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_reads_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           candidate_id: string | null
@@ -889,6 +931,7 @@ export type Database = {
           id: string
           payload: Json | null
         }
+        ComputedFields: never
         Insert: {
           candidate_id?: string | null
           created_at?: string
@@ -921,6 +964,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           created_at?: string
@@ -946,6 +990,7 @@ export type Database = {
           updated_at: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           bucket_key: string
           count?: number
@@ -971,6 +1016,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -998,7 +1044,7 @@ export type Database = {
         Args: { _key: string; _window_start: string }
         Returns: number
       }
-      claim_first_admin: { Args: never; Returns: boolean }
+      claim_first_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

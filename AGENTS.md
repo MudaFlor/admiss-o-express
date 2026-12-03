@@ -16,3 +16,4 @@
 - Phone photos are compressed client-side via src/lib/image-compress.ts before every document upload (max side 2400px, JPEG 0.85, PDFs untouched) to keep OCR legible while cutting memory and upload time.
 - Candidate document previews request fresh links through the existing authorized document action on demand, without caching links across opens or refetching the candidate on window focus; this preserves short-lived access and low memory use.
 - Legacy bulk import (/importacao) is temporary, HR-only, audited and insert-only: parsing/validation lives in src/lib/import/legacy-import.ts and the cutoff constant LEGACY_IMPORT_UNTIL gates both the page and the server action; existing matrícula/CPF rows are skipped, never overwritten.
+- HR alert bell reads public.notifications and tracks per-user read state in notification_reads; labels live in src/lib/notification-labels.ts and the list polls every 60s instead of realtime to keep it simple.

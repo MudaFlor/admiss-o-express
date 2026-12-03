@@ -120,6 +120,13 @@
       "when": 1795712300773,
       "tag": "0016_restrict_role_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796322459231,
+      "tag": "0017_notification_reads",
+      "breakpoints": true
     }
   ]
 }
