@@ -1,16 +1,23 @@
-# Revisão de segurança do FlowRH
+# Central de alertas (sino do topo)
 
-## Situação atual
-- Verificação rápida do banco de dados: nenhum problema encontrado (permissões e acesso aos dados estão fechados).
-- Análise profunda (código, login, permissões, exposição de dados): em andamento; os resultados aparecem na aba Segurança em 5 a 15 minutos.
-- Bibliotecas usadas pelo app: várias com falhas conhecidas de gravidade alta, principalmente as de leitura de arquivos Word (currículos) e ferramentas internas.
+## O que muda para o RH
+- O sino do topo abre uma lista com os avisos mais recentes, do mais novo para o mais antigo.
+- Um número vermelho mostra quantos avisos ainda não foram lidos. Quando não há avisos novos, a bolinha some.
+- Cada aviso mostra o que aconteceu, o nome do candidato e há quanto tempo, por exemplo "Documentos enviados · Maria Silva · há 2 h".
+- Clicar no aviso abre a ficha do candidato e marca o aviso como lido. Há também o botão "Marcar todos como lidos".
+- Avisos novos aparecem sem recarregar a página.
 
-## O que corrigir (do mais grave ao mais simples)
-1. Atualizar as bibliotecas com falhas conhecidas, com prioridade para a leitura de currículos em Word, que processa arquivos enviados por terceiros.
-2. Corrigir cada ponto que a análise profunda apontar como crítico ou alto (aplicado assim que o resultado chegar).
-3. Conferir de novo os pontos sensíveis já protegidos: links de candidatos (validade de 7 dias), acesso a documentos (links de 5 minutos), exclusões só por administrador e registro em auditoria.
-4. Sugestões de melhoria (opcionais, para decidir depois): login em duas etapas para o RH, alerta de tentativas de acesso suspeitas e revisão periódica de quem tem acesso.
+## Avisos exibidos (são eventos que o sistema já registra)
+- Novo candidato cadastrado
+- Documentos enviados pelo candidato
+- Candidato aprovado, rejeitado ou reaberto
+- Lembrete de link enviado
+- Pedido de exclusão de dados (LGPD), em destaque
 
 ## Detalhes técnicos
-- Atualizar dependências (mammoth/@xmldom, sharp, undici, zod, js-yaml, browserslist via atualização dos pacotes diretos e overrides) e regenerar bun.lock; rodar testes e dependency_scan.
-- Tratar findings do deep scan e marcar como corrigidos via manage_security_finding.
+- Fonte: a tabela `public.notifications` já existente (event, candidate_id, payload, created_at), que o RH já pode ler pelas regras de acesso (`is_hr`).
+- Nova tabela `public.notification_reads (user_id uuid, notification_id uuid, read_at)` com chave composta. As regras de acesso deixam cada usuário ler e gravar só as próprias linhas, com GRANT para authenticated. Assim, cada pessoa do RH tem o próprio controle de "lido".
+- `src/components/NotificationsBell.tsx`: um Popover que busca os 30 avisos mais recentes com o nome do candidato e cruza com as leituras do usuário. O número vem dos avisos não lidos dos últimos 30 dias.
+- Os rótulos de cada evento ficam em um mapa em `src/lib/notification-labels.ts`, com um teste simples do mapeamento.
+- Atualização ao vivo pelo skill cloud-realtime (gatilho de aviso em notifications); se não for possível, a lista é recarregada a cada 60 s.
+- `AppTopbar.tsx` troca o botão estático do sino pelo novo componente.
