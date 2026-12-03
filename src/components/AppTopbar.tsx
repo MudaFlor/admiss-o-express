@@ -38,6 +38,43 @@ export function AppTopbar() {
     });
   }, []);
 
+  type Hit = { kind: "c" | "e"; id: string; name: string; sub: string };
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<Hit[]>([]);
+
+  useEffect(() => {
+    const t = term.trim().replace(/[%,()]/g, " ").trim();
+    if (t.length < 2) { setResults([]); return; }
+    let cancel = false;
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      const like = `%${t}%`;
+      const digits = t.replace(/\D/g, "");
+      const cOr = [`full_name.ilike.${like}`, `position.ilike.${like}`, `email.ilike.${like}`];
+      const eOr = [`full_name.ilike.${like}`, `position.ilike.${like}`, `matricula_esocial.ilike.${like}`];
+      if (digits.length >= 3) { cOr.push(`cpf.ilike.%${digits}%`); eOr.push(`cpf.ilike.%${digits}%`); }
+      const [c, e] = await Promise.all([
+        supabase.from("candidates").select("id, full_name, position").or(cOr.join(",")).limit(8),
+        supabase.from("employees").select("id, full_name, position, matricula_esocial").or(eOr.join(",")).limit(8),
+      ]);
+      if (cancel) return;
+      setResults([
+        ...(e.data ?? []).map((r) => ({ kind: "e" as const, id: r.id, name: r.full_name, sub: [r.matricula_esocial, r.position].filter(Boolean).join(" · ") })),
+        ...(c.data ?? []).map((r) => ({ kind: "c" as const, id: r.id, name: r.full_name, sub: r.position ?? "" })),
+      ]);
+      setLoading(false);
+    }, 250);
+    return () => { cancel = true; clearTimeout(timer); };
+  }, [term]);
+
+  const go = (r: Hit) => {
+    setOpen(false); setTerm("");
+    if (r.kind === "c") navigate({ to: "/candidatos/$id", params: { id: r.id } });
+    else navigate({ to: "/colaboradores/$id", params: { id: r.id } });
+  };
+
   const initials = (user?.name ?? user?.email ?? "?")
     .split(/[ @.]/)
     .filter(Boolean)
@@ -52,9 +89,30 @@ export function AppTopbar() {
       <div className="relative hidden flex-1 max-w-md md:block">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Buscar colaboradores, vagas, documentos..."
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter" && results[0]) go(results[0]); }}
+          placeholder="Buscar candidatos ou colaboradores (nome, CPF, matrícula, cargo)..."
+          aria-label="Busca geral"
           className="h-9 border-border/70 bg-secondary/60 pl-9 text-sm shadow-none focus-visible:bg-background"
         />
+        {open && term.trim().length >= 2 && (
+          <div className="absolute left-0 right-0 top-11 z-30 max-h-80 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
+            {loading ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">Buscando...</p>
+            ) : results.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">Nada encontrado.</p>
+            ) : results.map((r) => (
+              <button key={r.kind + r.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(r)}
+                className="flex w-full items-center justify-between gap-2 rounded px-3 py-2 text-left text-sm hover:bg-secondary">
+                <span className="min-w-0 truncate"><span className="font-medium">{r.name}</span>{r.sub ? <span className="text-muted-foreground"> · {r.sub}</span> : null}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{r.kind === "c" ? "Candidato" : "Colaborador"}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="ml-auto flex items-center gap-2">
