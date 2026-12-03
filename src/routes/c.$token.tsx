@@ -1705,13 +1705,18 @@ function DependentFields({ draft, onChange, prefix }: {
       </Grid2>
       <Grid2>
         <div>
-          <Label htmlFor={`${prefix}-cpf`} className="text-[11px]">CPF</Label>
+          <Label htmlFor={`${prefix}-cpf`} className="text-[11px]">CPF <span className="text-destructive">*</span></Label>
           <Input
             id={`${prefix}-cpf`}
             placeholder="000.000.000-00"
             value={draft.cpf}
+            aria-invalid={draft.cpf.replace(/\D/g, "").length !== 11}
+            className={draft.cpf.replace(/\D/g, "").length !== 11 ? "border-destructive focus-visible:ring-destructive" : undefined}
             onChange={(e) => onChange({ cpf: maskCpf(e.target.value) })}
           />
+          {draft.cpf.replace(/\D/g, "").length !== 11 && (
+            <p className="mt-1 text-[11px] text-destructive">CPF não lido no documento. Digite o CPF do dependente.</p>
+          )}
         </div>
         <div>
           <Label htmlFor={`${prefix}-rg`} className="text-[11px]">RG</Label>
@@ -1792,6 +1797,9 @@ function DependentCard({ dep, documents, ...actions }: DependentActions & { dep:
   async function save() {
     if (!draft.full_name.trim() || normalizeDependentName(draft.full_name) === DEPENDENT_NAME_PLACEHOLDER) {
       return toast.error("Informe o nome do dependente");
+    }
+    if (draft.cpf.replace(/\D/g, "").length !== 11) {
+      return toast.error("Informe o CPF do dependente (11 dígitos)");
     }
     setSaving(true);
     try {

@@ -70,6 +70,15 @@ export async function finalizeApplication(
     if (requiresCtps(holderDocs) && !missing.includes("ctps")) missing.push("ctps");
     if (missing.length) throw new Error(`Faltam documentos: ${missing.join(", ")}`);
 
+    const { data: deps } = await supabaseAdmin
+      .from("dependents")
+      .select("full_name, cpf")
+      .eq("candidate_id", candidate.id);
+    const noCpf = (deps ?? []).filter((d) => (d.cpf ?? "").replace(/\D/g, "").length !== 11);
+    if (noCpf.length) {
+      throw new Error(`Informe o CPF do dependente: ${noCpf.map((d) => d.full_name).join(", ")}. Digite-o nos dados do dependente e salve.`);
+    }
+
     const { error } = await supabaseAdmin
       .from("candidates")
       .update({
