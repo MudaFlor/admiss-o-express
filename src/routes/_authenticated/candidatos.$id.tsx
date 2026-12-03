@@ -641,34 +641,6 @@ function CandidatoDetailPage() {
             )}
           </div>
 
-          {candidate.status !== "aprovado" && candidate.status !== "rejeitado" && candidate.status !== "admitido" && (
-            <Card>
-              <CardContent className="flex flex-wrap items-end gap-3 p-4">
-                <div className="flex-1 min-w-[260px] space-y-1.5">
-                  <Label htmlFor="reason">Motivo (em caso de rejeição)</Label>
-                  <Textarea id="reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" disabled={rejectM.isPending || reason.trim().length < 3} onClick={() => rejectM.mutate()}>
-                    <XCircle className="h-4 w-4" /> Rejeitar
-                  </Button>
-                  <Button disabled={approveM.isPending} onClick={() => approveM.mutate()}>
-                    <CheckCircle2 className="h-4 w-4" /> Aprovar
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-          {candidate.status === "rejeitado" && candidate.rejection_reason && (
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                <div><span className="font-medium">Motivo da rejeição:</span> {candidate.rejection_reason}</div>
-                <Button size="sm" disabled={reopenM.isPending} onClick={() => reopenM.mutate()}>
-                  <RotateCcw className="h-4 w-4" /> Reabrir — mover para em processo
-                </Button>
-              </CardContent>
-            </Card>
-          )}
         </TabsContent>
 
         <TabsContent value="ficha">
@@ -965,6 +937,36 @@ function CandidatoDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      <div className="space-y-3">
+          {candidate.status !== "aprovado" && candidate.status !== "rejeitado" && candidate.status !== "admitido" && (
+            <Card>
+              <CardContent className="flex flex-wrap items-end gap-3 p-4">
+                <div className="flex-1 min-w-[260px] space-y-1.5">
+                  <Label htmlFor="reason">Motivo (em caso de rejeição)</Label>
+                  <Textarea id="reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" disabled={rejectM.isPending || reason.trim().length < 3} onClick={() => rejectM.mutate()}>
+                    <XCircle className="h-4 w-4" /> Rejeitar
+                  </Button>
+                  <Button disabled={approveM.isPending} onClick={() => approveM.mutate()}>
+                    <CheckCircle2 className="h-4 w-4" /> Aprovar
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          {candidate.status === "rejeitado" && candidate.rejection_reason && (
+            <Card>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+                <div><span className="font-medium">Motivo da rejeição:</span> {candidate.rejection_reason}</div>
+                <Button size="sm" disabled={reopenM.isPending} onClick={() => reopenM.mutate()}>
+                  <RotateCcw className="h-4 w-4" /> Reabrir — mover para em processo
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+      </div>
 
       <CorrectionRequestCard
         candidateId={id}
