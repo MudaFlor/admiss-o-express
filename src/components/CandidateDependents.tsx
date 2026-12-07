@@ -1,6 +1,12 @@
 import { Download, ExternalLink, FileText } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { updateDependentCpfByHr } from "@/lib/hr-document-upload.functions";
 import { buildDependentRecord, type DependentDocument, type DependentIdentity } from "@/lib/dependent-record";
 
 const DOCUMENT_LABELS: Record<string, string> = {
@@ -10,7 +16,29 @@ const DOCUMENT_LABELS: Record<string, string> = {
   dependente_escolar: "Comprovante de matrícula escolar",
 };
 
-export function CandidateDependents({ dependents, documents, formData, openDocument }: {
+function DependentCpfEditor({ candidateId, dependentId, name }: { candidateId: string; dependentId: string; name: string }) {
+  const [cpf, setCpf] = useState("");
+  const qc = useQueryClient();
+  const save = useServerFn(updateDependentCpfByHr);
+  const m = useMutation({
+    mutationFn: () => save({ data: { candidate_id: candidateId, dependent_id: dependentId, cpf } }),
+    onSuccess: () => { toast.success("CPF do dependente salvo"); setCpf(""); void qc.invalidateQueries({ queryKey: ["candidate", candidateId] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar o CPF"),
+  });
+  const valid = cpf.replace(/\D/g, "").length === 11;
+  return (
+    <div className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+      <label htmlFor={`cpf-${dependentId}`} className="text-sm font-medium text-destructive">CPF não informado — digite o CPF de {name}</label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Input id={`cpf-${dependentId}`} inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(e.target.value)} className="max-w-xs" />
+        <Button size="sm" disabled={!valid || m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Salvando…" : "Salvar CPF"}</Button>
+      </div>
+    </div>
+  );
+}
+
+export function CandidateDependents({ candidateId, dependents, documents, formData, openDocument }: {
+  candidateId?: string;
   dependents: DependentIdentity[];
   documents: DependentDocument[];
   formData: unknown;
@@ -41,6 +69,9 @@ export function CandidateDependents({ dependents, documents, formData, openDocum
                   <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
                 </div>)}
               </dl>
+              {candidateId && (dep.cpf ?? "").replace(/\D/g, "").length !== 11 && (
+                <DependentCpfEditor candidateId={candidateId} dependentId={dep.id} name={ficha.fullName} />
+              )}
               <h3 className="mb-2 mt-5 text-sm font-semibold">Documentos anexados</h3>
               {!ficha.documents.length ? <p className="text-sm text-muted-foreground">Nenhum documento anexado.</p> : (
                 <ul className="divide-y">

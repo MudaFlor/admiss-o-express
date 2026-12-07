@@ -148,3 +148,28 @@ export const submitApplicationByHr = createServerFn({ method: "POST" })
     await logAudit({ actor_user_id: context.userId, action: "hr_submit", entity: "candidate", entity_id: data.candidate_id });
     return { ok: true };
   });
+
+// RH completa o CPF do dependente quando o OCR não leu e o link do candidato já foi encerrado.
+export const updateDependentCpfByHr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      candidate_id: z.string().uuid(),
+      dependent_id: z.string().uuid(),
+      cpf: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 11, "CPF deve ter 11 dígitos"),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertHr(context.supabase, context.userId, data.candidate_id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("dependents")
+      .update({ cpf: data.cpf })
+      .eq("id", data.dependent_id)
+      .eq("candidate_id", data.candidate_id)
+      .select("id");
+    if (error) fail(error);
+    if (!rows?.length) throw new Error("Dependente não encontrado");
+    await logAudit({ actor_user_id: context.userId, action: "hr_update_dependent_cpf", entity: "dependent", entity_id: data.dependent_id });
+    return { ok: true };
+  });

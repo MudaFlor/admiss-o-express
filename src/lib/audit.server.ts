@@ -14,6 +14,7 @@ export type AuditAction =
   | "soft_delete_doc"
   | "hr_upload_doc"
   | "hr_takeover"
+  | "hr_update_dependent_cpf"
   | "hr_submit"
   | "restore_doc"
   | "purge_doc"

@@ -753,6 +753,7 @@ function CandidatoDetailPage() {
 
         <TabsContent value="dependentes">
           <CandidateDependents
+            candidateId={id}
             dependents={q.data?.dependents ?? []}
             documents={q.data?.documents ?? []}
             formData={candidate.form_data}
