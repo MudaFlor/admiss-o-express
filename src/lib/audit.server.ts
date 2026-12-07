@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export type AuditAction =
   | "view_candidate"
   | "delete_employee"
+  | "revert_employee_termination"
   | "edit_basics"
   | "edit_hr_indicators"
   | "edit_form"

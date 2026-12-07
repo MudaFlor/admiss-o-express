@@ -429,6 +429,56 @@ export const updateEmployeeProfile = createServerFn({ method: "POST" })
     return { ok: true, changed: Object.keys(patch).length };
   });
 
+export const revertEmployeeTermination = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ employee_id: z.string().uuid(), confirmed: z.literal(true) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: current, error: readError } = await supabase
+      .from("employees")
+      .select("id, termination_date, termination_reason")
+      .eq("id", data.employee_id)
+      .maybeSingle();
+    if (readError) fail(readError);
+    if (!current) throw new Error("Colaborador não encontrado.");
+    if (!current.termination_date) throw new Error("Este colaborador já está ativo.");
+
+    const { data: reverted, error: updateError } = await supabase
+      .from("employees")
+      .update({ termination_date: null, termination_reason: null })
+      .eq("id", data.employee_id)
+      .not("termination_date", "is", null)
+      .select("id")
+      .maybeSingle();
+    if (updateError) fail(updateError);
+    if (!reverted) throw new Error("Não foi possível desfazer o desligamento. Atualize a página e tente novamente.");
+
+    const changes = {
+      "Data de desligamento": { de: current.termination_date, para: null },
+      "Motivo do desligamento": { de: current.termination_reason, para: null },
+    };
+    const { error: historyError } = await supabase.from("employee_history").insert({
+      employee_id: data.employee_id,
+      kind: "atualizacao",
+      description: "Desligamento desfeito; colaborador retornou aos ativos.",
+      changes: changes as never,
+      actor_user_id: userId,
+    });
+    if (historyError) fail(historyError);
+
+    const { logAudit } = await import("@/lib/audit.server");
+    await logAudit({
+      actor_user_id: userId,
+      action: "revert_employee_termination",
+      entity: "employees",
+      entity_id: data.employee_id,
+      metadata: { previous_termination_date: current.termination_date },
+    });
+    return { ok: true };
+  });
+
 export const addEmployeeNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>

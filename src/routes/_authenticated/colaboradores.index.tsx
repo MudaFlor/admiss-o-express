@@ -4,9 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Hash, Pencil, Plus, Search, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Hash, Pencil, Plus, RotateCcw, Search, Users } from "lucide-react";
 import { sortEmployees, type EmployeeSort, type EmployeeSortKey } from "@/lib/employee-sort";
 import { filterEmployees } from "@/lib/employee-filter";
+import { filterEmployeesByStatus, type EmployeeStatusTab } from "@/lib/employee-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,8 +22,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeleteEmployeeButton } from "@/components/DeleteEmployeeButton";
-import { createEmployee, listEmployees, updateEmployeeAdmission } from "@/lib/management.functions";
+import { createEmployee, listEmployees, revertEmployeeTermination, updateEmployeeAdmission } from "@/lib/management.functions";
 import { listCandidates } from "@/lib/candidates.functions";
 import { checkNewEmployee, CPF_EXISTS_CODE } from "@/lib/validation/employee-id";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
@@ -48,12 +50,14 @@ function ColaboradoresPage() {
   const listCands = useServerFn(listCandidates);
   const create = useServerFn(createEmployee);
   const updAdm = useServerFn(updateEmployeeAdmission);
+  const revertTermination = useServerFn(revertEmployeeTermination);
   const qc = useQueryClient();
   const today = new Date().toISOString().slice(0, 10);
   const [importDate, setImportDate] = useState(today);
 
   const [search, setSearch] = useState("");
   const [matriculaFilter, setMatriculaFilter] = useState("");
+  const [statusTab, setStatusTab] = useState<EmployeeStatusTab>("ativos");
   const [sort, setSort] = useState<EmployeeSort>({ key: "full_name", direction: "asc" });
   const [manualOpen, setManualOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -61,7 +65,9 @@ function ColaboradoresPage() {
   const [importMatricula, setImportMatricula] = useState("");
   const [registrationError, setRegistrationError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [pendingCpf, setPendingCpf] = useState<EmployeeDraft | null>(null);
+  const [undoTarget, setUndoTarget] = useState<{ id: string; full_name: string } | null>(null);
 
   const q = useQuery({ queryKey: ["employees"], queryFn: () => list() });
   const approvedQ = useQuery({
@@ -70,10 +76,19 @@ function ColaboradoresPage() {
     enabled: importOpen,
   });
 
+  const statusRows = useMemo(
+    () => filterEmployeesByStatus(q.data ?? [], statusTab),
+    [q.data, statusTab],
+  );
+  const activeCount = useMemo(
+    () => filterEmployeesByStatus(q.data ?? [], "ativos").length,
+    [q.data],
+  );
+  const inactiveCount = (q.data ?? []).length - activeCount;
   const filtered = useMemo(() => {
-    const matching = filterEmployees(q.data ?? [], { search, matricula: matriculaFilter });
+    const matching = filterEmployees(statusRows, { search, matricula: matriculaFilter });
     return sortEmployees(matching, sort);
-  }, [q.data, search, matriculaFilter, sort]);
+  }, [statusRows, search, matriculaFilter, sort]);
 
   function toggleSort(key: EmployeeSortKey) {
     setSort((current) => ({
@@ -138,13 +153,35 @@ function ColaboradoresPage() {
     !importSearch ? true : c.full_name.toLowerCase().includes(importSearch.toLowerCase()),
   );
 
+  async function undoTermination() {
+    if (!undoTarget) return;
+    setUndoing(true);
+    try {
+      await revertTermination({ data: { employee_id: undoTarget.id, confirmed: true } });
+      toast.success(`${undoTarget.full_name} voltou para a aba Ativos.`);
+      setUndoTarget(null);
+      setStatusTab("ativos");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["employees"] }),
+        qc.invalidateQueries({ queryKey: ["employee", undoTarget.id] }),
+        qc.invalidateQueries({ queryKey: ["dash-stats"] }),
+        qc.invalidateQueries({ queryKey: ["dash-overview"] }),
+        qc.invalidateQueries({ queryKey: ["gestao"] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao desfazer o desligamento.");
+    } finally {
+      setUndoing(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Colaboradores</h1>
           <p className="text-sm text-muted-foreground">
-            Quadro ativo de pessoas. Importe candidatos aprovados ou cadastre manualmente.
+            Consulte ativos e inativos. Importe candidatos aprovados ou cadastre manualmente.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -279,6 +316,33 @@ function ColaboradoresPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog open={!!undoTarget} onOpenChange={(open) => { if (!open && !undoing) setUndoTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desfazer desligamento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {undoTarget?.full_name} voltará para a aba Ativos. A data e o motivo do desligamento serão removidos, e a reversão ficará registrada no histórico.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={undoing}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={undoing} onClick={(event) => { event.preventDefault(); void undoTermination(); }}>
+              {undoing ? "Desfazendo…" : "Sim, desfazer"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Tabs
+        value={statusTab}
+        onValueChange={(value) => setStatusTab(value as EmployeeStatusTab)}
+        className="space-y-3"
+      >
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="ativos">Ativos ({activeCount})</TabsTrigger>
+          <TabsTrigger value="inativos">Inativos ({inactiveCount})</TabsTrigger>
+        </TabsList>
+        <TabsContent value={statusTab} className="mt-0">
       <Card>
         <CardContent className="p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -310,7 +374,7 @@ function ColaboradoresPage() {
               </Button>
             ) : null}
             <span className="text-xs text-muted-foreground">
-              {filtered.length} de {(q.data ?? []).length} colaborador(es)
+              {filtered.length} de {statusRows.length} nesta aba
             </span>
           </div>
           <Table>
@@ -337,7 +401,11 @@ function ColaboradoresPage() {
                       <Users className="h-6 w-6 text-muted-foreground/60" />
                       {(q.data ?? []).length === 0
                         ? "Nenhum colaborador ainda. Importe um candidato aprovado ou cadastre manualmente."
-                        : "Nenhum colaborador corresponde aos filtros. Ajuste o nome ou a matrícula."}
+                        : statusRows.length === 0
+                          ? statusTab === "ativos"
+                            ? "Nenhum colaborador ativo."
+                            : "Nenhum colaborador inativo. Preencha a data de desligamento na ficha para movê-lo para esta aba."
+                          : "Nenhum colaborador corresponde aos filtros. Ajuste o nome ou a matrícula."}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -383,7 +451,19 @@ function ColaboradoresPage() {
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
-                      <DeleteEmployeeButton id={c.id} name={c.full_name} compact />
+                      <div className="flex items-center justify-end gap-1">
+                        {c.termination_date ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setUndoTarget({ id: c.id, full_name: c.full_name })}
+                            title={`Desfazer desligamento de ${c.full_name}`}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Desfazer
+                          </Button>
+                        ) : null}
+                        <DeleteEmployeeButton id={c.id} name={c.full_name} compact />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -392,6 +472,8 @@ function ColaboradoresPage() {
           </Table>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
