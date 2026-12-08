@@ -21,6 +21,7 @@ import { CandidateDependents } from "@/components/CandidateDependents";
 import { CandidateDocumentPreview } from "@/components/CandidateDocumentPreview";
 import { HrDocumentUpload, HrAdmissionBar } from "@/components/HrDocumentUpload";
 import { asoDraft, ASO_LABELS } from "@/lib/ocr/aso";
+import { hasApprovalAso } from "@/lib/validation/candidate-approval";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,6 +190,7 @@ function CandidatoDetailPage() {
 
   const doc = q.data?.documents.find((d) => d.id === activeDoc);
   const candidate = q.data?.candidate;
+  const approvalHasAso = hasApprovalAso(q.data?.documents ?? []);
 
   const approveM = useMutation({
     mutationFn: () => approve({ data: { id } }),
@@ -950,13 +952,17 @@ function CandidatoDetailPage() {
                   <Label htmlFor="reason">Motivo (em caso de rejeição)</Label>
                   <Textarea id="reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </div>
-                <div className="flex gap-2">
+                <div className="space-y-2">
+                  {!approvalHasAso && <p className="text-sm text-destructive">ASO obrigatório para aprovação.</p>}
+                  <div className="flex flex-wrap gap-2">
+                  {!approvalHasAso && <HrDocumentUpload candidateId={id} labels={DOC_LABELS} takenOver={!!hrTakeover} asoOnly />}
                   <Button variant="outline" disabled={rejectM.isPending || reason.trim().length < 3} onClick={() => rejectM.mutate()}>
                     <XCircle className="h-4 w-4" /> Rejeitar
                   </Button>
-                  <Button disabled={approveM.isPending} onClick={() => approveM.mutate()}>
+                  <Button disabled={approveM.isPending || !approvalHasAso} onClick={() => approveM.mutate()}>
                     <CheckCircle2 className="h-4 w-4" /> Aprovar
                   </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

@@ -9,6 +9,7 @@ import { logAudit } from "@/lib/audit.server";
 import { signedDocumentUrl } from "@/lib/security/storage.server";
 import { similarity, DUPLICATE_THRESHOLD, type DupProfile } from "@/lib/validation/duplicates";
 import { candidateRegistrationDateSchema, candidateRegistrationRangeSchema } from "@/lib/validation/candidate-registration-date";
+import { requireApprovalAso } from "@/lib/validation/candidate-approval";
 
 export const listLgpdConsentsForCandidate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -314,6 +315,17 @@ export const approveCandidate = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: isHr } = await supabase.rpc("is_hr", { _user_id: userId });
     if (!isHr) throw new Error("Acesso restrito ao RH.");
+    const { data: asoDocuments, error: asoError } = await supabase
+      .from("documents")
+      .select("type, storage_path, deleted_at, dependent_id")
+      .eq("candidate_id", data.id)
+      .eq("type", "aso")
+      .is("deleted_at", null)
+      .is("dependent_id", null)
+      .neq("storage_path", "")
+      .limit(1);
+    if (asoError) fail(asoError);
+    requireApprovalAso(asoDocuments ?? []);
     const { data: updated, error } = await supabase
       .from("candidates")
       .update({ status: "aprovado", reviewed_by: userId, reviewed_at: new Date().toISOString(), rejection_reason: null })
