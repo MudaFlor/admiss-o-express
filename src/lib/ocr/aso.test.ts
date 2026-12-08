@@ -17,4 +17,7 @@ describe("Dados do ASO", () => {
   it("mantém campos ausentes vazios para revisão manual sem inventar médico ou exame", () => {
     expect(asoDraft({ medico_aso: "DRA ANA" })).toEqual({ nome: "", data_emissao: "", medico_aso: "DRA ANA", medico_pcmso: "", exames_realizados: "" });
   });
+  it("separa em linhas os exames mesmo quando a IA retorna quebras escapadas", () => {
+    expect(asoDraft({ exames_realizados: "Audiometria — 01/12/2026\\nAcuidade visual — 02/12/2026" })["exames_realizados"]?.split("\n")).toEqual(["Audiometria — 01/12/2026", "Acuidade visual — 02/12/2026"]);
+  });
 });

@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isValidCpf, normalizeCpf } from "@/lib/cpf";
 import type { Database } from "@/integrations/supabase/types";
 import { DEPENDENT_CERTIFICATE_FIELDS, DEPENDENT_CERTIFICATE_INSTRUCTION, formatCivilRegistration } from "@/lib/dependent-record";
-import { ASO_FIELDS, ASO_INSTRUCTION } from "@/lib/ocr/aso";
+import { ASO_FIELDS, ASO_INSTRUCTION, normalizeAsoExams } from "@/lib/ocr/aso";
 
 export type DocumentType = Database["public"]["Enums"]["document_type"];
 
@@ -154,6 +154,7 @@ function isValidDateBR(s: string): boolean {
 function validateField(field: string, value: string): string | null {
   const v = value.trim();
   if (!v) return null;
+  if (field === "exames_realizados") return normalizeAsoExams(v);
   if (field === "sexo") {
     const s = v.toUpperCase();
     if (s === "M" || s.startsWith("MASC")) return "masculino";
