@@ -20,6 +20,7 @@ import { HrIndicatorsCard } from "@/components/HrIndicatorsCard";
 import { CandidateDependents } from "@/components/CandidateDependents";
 import { CandidateDocumentPreview } from "@/components/CandidateDocumentPreview";
 import { HrDocumentUpload, HrAdmissionBar } from "@/components/HrDocumentUpload";
+import { asoDraft, ASO_LABELS } from "@/lib/ocr/aso";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +68,7 @@ export const Route = createFileRoute("/_authenticated/candidatos/$id")({
 });
 
 const DOC_LABELS: Record<string, string> = {
+  aso: "ASO — Atestado de Saúde Ocupacional",
   rg: "RG", cpf: "CPF", cnh: "CNH",
   ctps: "Carteira de Trabalho",
   titulo_eleitor: "Título de Eleitor",
@@ -181,7 +183,8 @@ function CandidatoDetailPage() {
   useEffect(() => {
     setEditingOcr(false);
     const d = q.data?.documents.find((x) => x.id === activeDoc);
-    setOcrDraft(parseOcr(d?.ocr_data).values);
+    const values = parseOcr(d?.ocr_data).values;
+    setOcrDraft(d?.type === "aso" ? asoDraft(values) : values);
   }, [activeDoc, q.data?.documents]);
 
   const doc = q.data?.documents.find((d) => d.id === activeDoc);
@@ -490,8 +493,8 @@ function CandidatoDetailPage() {
         </TabsList>
 
         <TabsContent value="documentos" className="space-y-3">
-          <div className="flex justify-end"><HrDocumentUpload candidateId={id} labels={DOC_LABELS} takenOver={!!hrTakeover} /></div>
-          <div className={`grid gap-4 ${hasSubmitted ? "lg:grid-cols-[280px_1fr_360px]" : "lg:grid-cols-[280px_1fr]"}`}>
+          <div className="flex flex-wrap justify-end gap-2"><HrDocumentUpload candidateId={id} labels={DOC_LABELS} takenOver={!!hrTakeover} asoOnly /><HrDocumentUpload candidateId={id} labels={DOC_LABELS} takenOver={!!hrTakeover} /></div>
+          <div className={`grid gap-4 ${hasSubmitted || doc?.type === "aso" ? "lg:grid-cols-[280px_1fr_360px]" : "lg:grid-cols-[280px_1fr]"}`}>
             <Card>
               <CardHeader><CardTitle className="text-sm">Documentos enviados</CardTitle></CardHeader>
               <CardContent className="space-y-1 p-2">
@@ -582,7 +585,7 @@ function CandidatoDetailPage() {
               </CardContent>
             </Card>
 
-            {hasSubmitted && (
+            {(hasSubmitted || doc?.type === "aso") && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-sm">Dados extraídos (OCR) — avançado</CardTitle>
@@ -593,7 +596,8 @@ function CandidatoDetailPage() {
                 ) : (
                   <div className="flex gap-1">
                     <Button size="sm" variant="ghost" onClick={() => {
-                      setOcrDraft(parseOcr(doc.ocr_data).values);
+                      const values = parseOcr(doc.ocr_data).values;
+                      setOcrDraft(doc.type === "aso" ? asoDraft(values) : values);
                       setEditingOcr(false);
                     }}>
                       <X className="h-3.5 w-3.5" />
@@ -616,19 +620,19 @@ function CandidatoDetailPage() {
                       return (
                         <div key={k} className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs uppercase tracking-wide text-muted-foreground">{k.replace(/_/g, " ")}</Label>
+                            <Label className="text-xs uppercase tracking-wide text-muted-foreground">{doc.type === "aso" ? ASO_LABELS[k] ?? k.replace(/_/g, " ") : k.replace(/_/g, " ")}</Label>
                             {confPct !== null && (
                               <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${low ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
                                 {low ? "⚠" : "✓"} {confPct}%
                               </span>
                             )}
                           </div>
-                          <Input
+                          {doc.type === "aso" && k === "exames_realizados" ? <Textarea value={v} disabled={!editingOcr} rows={6} onChange={(e) => setOcrDraft({ ...ocrDraft, [k]: e.target.value })} /> : <Input
                             value={cpfAware(k, String(v ?? ""))}
                             disabled={!editingOcr}
                             onChange={(e) => setOcrDraft({ ...ocrDraft, [k]: e.target.value })}
                             className={low ? "border-amber-400" : undefined}
-                          />
+                          />}
                         </div>
                       );
                     })

@@ -1,4 +1,5 @@
 # Architecture rules
+- ASO attachments use the authenticated HR upload path without revoking candidate access or advancing stages; append files and keep doctor roles and per-exam dates in their own OCR fields to avoid conflating medical evidence with identity data.
 - Later employee document uploads use authenticated HR-only actions, employee-scoped private storage paths and shared file validation; append to the independent dossier without replacing admission attachments.
 - HR resume imports share extension/signature validation and preserve the original file type; Word text extraction uses in-memory buffers only, and PDF/image inputs use their respective AI media parts to avoid corrupting attachments or analysis.
 - Candidate registration dates use a dedicated DATE column and shared calendar validation; default to the São Paulo day and filter inclusive date bounds without changing creation timestamps.

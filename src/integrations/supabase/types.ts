@@ -1119,6 +1119,7 @@ export type Database = {
         | "dependente_rg_cpf"
         | "dependente_vacinacao"
         | "dependente_escolar"
+        | "aso"
       termination_reason:
         | "pedido_demissao"
         | "sem_justa_causa"
@@ -1302,6 +1303,7 @@ export const Constants = {
         "dependente_rg_cpf",
         "dependente_vacinacao",
         "dependente_escolar",
+        "aso",
       ],
       termination_reason: [
         "pedido_demissao",

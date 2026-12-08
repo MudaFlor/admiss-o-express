@@ -13,9 +13,9 @@ import { createHrDocumentUploadUrl, finalizeHrDocumentUpload, takeOverAdmission,
 
 type T = (typeof HR_UPLOAD_TYPES)[number];
 
-export function HrDocumentUpload({ candidateId, labels, takenOver }: { candidateId: string; labels: Record<string, string>; takenOver: boolean }) {
+export function HrDocumentUpload({ candidateId, labels, takenOver, asoOnly = false }: { candidateId: string; labels: Record<string, string>; takenOver: boolean; asoOnly?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<T>("rg");
+  const [type, setType] = useState<T>(asoOnly ? "aso" : "rg");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -48,6 +48,7 @@ export function HrDocumentUpload({ candidateId, labels, takenOver }: { candidate
       const { error } = await supabase.storage.from("candidate-documents").uploadToSignedUrl(up.path, up.token, upFile, { contentType: upFile.type || undefined });
       if (error) throw new Error("Falha ao enviar o arquivo.");
       const r = await finalize({ data: { candidate_id: candidateId, type, storage_path: up.path } });
+      if (r.ai_unavailable) toast.warning("IA indisponível. Arquivo salvo; os dados podem ser preenchidos pelo RH em Editar.");
       toast.success(r.fields ? `Documento anexado. ${r.fields} campo(s) extraído(s) pelo OCR.` : "Documento anexado.");
       await qc.invalidateQueries({ queryKey: ["candidate", candidateId] });
       setFile(null);
@@ -62,14 +63,14 @@ export function HrDocumentUpload({ candidateId, labels, takenOver }: { candidate
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline"><Upload className="mr-1 h-4 w-4" />Importar documento</Button>
+        <Button size="sm" variant="outline"><Upload className="mr-1 h-4 w-4" />{asoOnly ? "Anexar ASO" : "Importar documento"}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Importar documento do candidato</DialogTitle>
-          <DialogDescription>Para candidatos sem acesso a um aparelho. O OCR lê o arquivo e alimenta a ficha.</DialogDescription>
+          <DialogTitle>{asoOnly ? "Anexar ASO — RH" : "Importar documento do candidato"}</DialogTitle>
+          <DialogDescription>{asoOnly ? "Atestado de Saúde Ocupacional" : "Para candidatos sem acesso a um aparelho."}</DialogDescription>
         </DialogHeader>
-        {!takenOver ? (
+        {!takenOver && !asoOnly ? (
           <div className="space-y-3">
             <p className="text-sm font-medium">Assumir admissão pelo RH?</p>
             <p className="text-sm text-muted-foreground">Os documentos já enviados pelo candidato serão mantidos e o link dele será encerrado. O RH passa a completar os dados.</p>
@@ -80,7 +81,7 @@ export function HrDocumentUpload({ candidateId, labels, takenOver }: { candidate
           </div>
         ) : (
         <div className="space-y-3">
-          <div className="space-y-1">
+          {!asoOnly && <div className="space-y-1">
             <Label>Tipo de documento</Label>
             <Select value={type} onValueChange={(v) => setType(v as T)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -88,10 +89,10 @@ export function HrDocumentUpload({ candidateId, labels, takenOver }: { candidate
                 {HR_UPLOAD_TYPES.map((t) => <SelectItem key={t} value={t}>{labels[t] ?? t}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           <div className="space-y-1">
-            <Label htmlFor="hr-doc-file">Arquivo (PDF, JPG ou PNG, até 10 MB)</Label>
-            <input id="hr-doc-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            <Label htmlFor={asoOnly ? "hr-aso-file" : "hr-doc-file"}>Arquivo (PDF, JPG ou PNG, até 10 MB)</Label>
+            <input id={asoOnly ? "hr-aso-file" : "hr-doc-file"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               className="block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>
           <Button className="w-full" onClick={send} disabled={busy || !file}>

@@ -9,9 +9,9 @@ import { isAllowedExtension } from "@/lib/upload-rules";
 export const HR_UPLOAD_TYPES = [
   "rg", "cpf", "cnh", "ctps", "titulo_eleitor", "foto_3x4", "certidao",
   "reservista", "pis_pasep", "comprovante_residencia", "escolaridade",
-  "certificado_curso", "vacinacao_covid", "cartao_sus",
+  "certificado_curso", "vacinacao_covid", "cartao_sus", "aso",
 ] as const;
-const MULTI = new Set<string>(["certificado_curso", "vacinacao_covid"]);
+const MULTI = new Set<string>(["certificado_curso", "vacinacao_covid", "aso"]);
 const TypeEnum = z.enum(HR_UPLOAD_TYPES);
 
 async function assertHr(supabase: any, userId: string, candidateId: string) {
@@ -84,13 +84,16 @@ export const finalizeHrDocumentUpload = createServerFn({ method: "POST" })
       label: "Enviado pelo RH",
     }).select("id").single();
     if (error) fail(error);
+    if (!doc) throw new Error("Falha ao salvar documento");
 
+    if (data.type !== "aso") {
     await advanceStage(data.candidate_id, "documentos_enviados", { note: `Documento anexado pelo RH: ${data.type}` });
     if (ocr.status === "sucesso" && Object.keys(ocr.fields).length > 0) {
       await advanceStage(data.candidate_id, "ocr_concluido", { note: `OCR concluído: ${data.type}` });
     }
-    await logAudit({ actor_user_id: context.userId, action: "hr_upload_doc", entity: "document", entity_id: doc!.id, metadata: { type: data.type } });
-    return { id: doc!.id, fields: Object.keys(ocr.fields).length, ai_unavailable: aiUnavailable };
+    }
+    await logAudit({ actor_user_id: context.userId, action: "hr_upload_doc", entity: "document", entity_id: doc.id, metadata: { type: data.type } });
+    return { id: doc.id, fields: Object.keys(ocr.fields).length, ai_unavailable: aiUnavailable };
   });
 
 // RH assume a admissão: mantém documentos já enviados e encerra o link do candidato.

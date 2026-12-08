@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isValidCpf, normalizeCpf } from "@/lib/cpf";
 import type { Database } from "@/integrations/supabase/types";
 import { DEPENDENT_CERTIFICATE_FIELDS, DEPENDENT_CERTIFICATE_INSTRUCTION, formatCivilRegistration } from "@/lib/dependent-record";
+import { ASO_FIELDS, ASO_INSTRUCTION } from "@/lib/ocr/aso";
 
 export type DocumentType = Database["public"]["Enums"]["document_type"];
 
@@ -19,6 +20,7 @@ export interface OcrResult {
 
 // Campos esperados por tipo de documento. Tipos com lista vazia não passam por OCR.
 const FIELDS_BY_TYPE: Record<DocumentType, string[]> = {
+  aso: ASO_FIELDS,
   rg: ["nome", "rg", "cpf", "orgao_emissor", "data_emissao", "sexo", "data_nascimento", "nacionalidade", "naturalidade", "nome_mae", "nome_pai", "validade"],
   cpf: ["nome", "cpf", "data_emissao", "sexo", "data_nascimento", "nacionalidade"],
   cnh: ["nome", "cpf", "numero_registro", "categoria", "data_emissao", "sexo", "data_nascimento", "nacionalidade", "validade"],
@@ -112,6 +114,7 @@ function buildExtractionTool(type: DocumentType) {
 function userInstruction(type: DocumentType): string {
   const fields = FIELDS_BY_TYPE[type].join(", ");
   const labels: Record<DocumentType, string> = {
+    aso: ASO_INSTRUCTION,
     rg: "Documento de Identidade — RG tradicional OU Carteira de Identidade Nacional (CIN). Na CIN o número do RG pode aparecer como 'Nº' ou estar ausente — nesse caso retorne null para 'rg' e preencha 'cpf'.",
     cpf: "Cadastro de Pessoa Física (CPF)",
     cnh: "Carteira Nacional de Habilitação (CNH) — modelo antigo ou novo (CNH Digital/e-CNH).",
