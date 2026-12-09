@@ -40,5 +40,33 @@ export function maskCpf(input: string): string {
 
 /** Formata o valor quando o nome do campo indica CPF. */
 export function cpfAware(key: string, value: string): string {
-  return /(^|_)cpf$/i.test(key) && value ? formatCpf(value) : value;
+  if (!value) return value;
+  if (/(^|_)cpf$/i.test(key)) return formatCpf(value);
+  if (/(^|_)(pis|nit|pis_pasep|pis_nit)$/i.test(key)) return formatPis(value);
+  return value;
+}
+
+const PIS_KEY = /(^|_)(pis|nit|pis_pasep|pis_nit)$/i;
+
+/** PIS/PASEP/NIT completo: 000.00000.00-0 (11 dígitos). */
+export function formatPis(pis: string): string {
+  const d = normalizeCpf(pis);
+  if (d.length !== 11) return pis;
+  return `${d.slice(0, 3)}.${d.slice(3, 8)}.${d.slice(8, 10)}-${d.slice(10)}`;
+}
+
+/** Máscara progressiva de digitação para PIS: 000.00000.00-0 */
+export function maskPis(input: string): string {
+  const d = normalizeCpf(input ?? "").slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 8) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 10) return `${d.slice(0, 3)}.${d.slice(3, 8)}.${d.slice(8)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 8)}.${d.slice(8, 10)}-${d.slice(10)}`;
+}
+
+/** Máscara de digitação conforme o campo (CPF ou PIS); demais campos inalterados. */
+export function maskDocField(key: string, value: string): string {
+  if (key === "cpf") return maskCpf(value);
+  if (PIS_KEY.test(key)) return maskPis(value);
+  return value;
 }

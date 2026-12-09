@@ -1,7 +1,7 @@
 import { resolveCertidaoParents } from "@/lib/ocr/certidao-parents";
 import { compressImageFile } from "@/lib/image-compress";
 import { createFileRoute } from "@tanstack/react-router";
-import { maskCpf, cpfAware } from "@/lib/cpf";
+import { maskDocField, maskCpf, cpfAware } from "@/lib/cpf";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -466,7 +466,7 @@ function CandidatePage() {
   const issueCount = Object.keys(issues).length;
 
   function setField<K extends keyof FormState>(k: K, v: string) {
-    setForm((f) => ({ ...f, [k]: k === "cpf" ? maskCpf(v) : v }));
+    setForm((f) => ({ ...f, [k]: maskDocField(String(k), v) }));
     setAutoFilled((s) => {
       if (!s.has(k)) return s;
       const n = new Set(s);

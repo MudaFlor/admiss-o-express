@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
-import { maskCpf, cpfAware, formatCpf } from "@/lib/cpf";
+import { maskDocField, maskCpf, cpfAware, formatCpf } from "@/lib/cpf";
 import { useServerFn } from "@tanstack/react-start";
 import { getConsentReceiptUrl } from "@/lib/lgpd.functions";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -437,7 +437,7 @@ function CandidatoDetailPage() {
                 required={k === "data_cadastro"}
                 value={k === "cpf" ? maskCpf(basics[k]) : basics[k]}
                 disabled={!editingBasics}
-                onChange={(e) => setBasics({ ...basics, [k]: k === "cpf" ? maskCpf(e.target.value) : e.target.value })}
+                onChange={(e) => setBasics({ ...basics, [k]: maskDocField(String(k), e.target.value) })}
               />
               )}
             </div>
@@ -1042,7 +1042,7 @@ function FichaForm({
                   aria-label={label}
                   className="h-8 min-w-0 flex-1"
                   value={cpfAware(k, merged[k] ?? "")}
-                  onChange={(e) => setEditing({ ...editing, [k]: k === "cpf" ? maskCpf(e.target.value) : e.target.value })}
+                  onChange={(e) => setEditing({ ...editing, [k]: maskDocField(String(k), e.target.value) })}
                 />
                 {origem[k] && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{ORIGEM_LABEL[origem[k]] ?? origem[k]}</span>}
               </span>

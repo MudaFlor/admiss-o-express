@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { maskCpf, cpfAware } from "@/lib/cpf";
+import { maskDocField, maskCpf, cpfAware } from "@/lib/cpf";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -188,7 +188,7 @@ function EmployeePage() {
               maxLength={d.key === "matricula_esocial" ? 40 : undefined}
               aria-invalid={d.key === "matricula_esocial" && !!registrationError}
               value={cpfAware(d.key, form[d.key] ?? "")}
-              onChange={(e) => setForm({ ...form, [d.key]: d.key === "cpf" ? maskCpf(e.target.value) : e.target.value })}
+              onChange={(e) => setForm({ ...form, [d.key]: maskDocField(d.key, e.target.value) })}
             />
           )}
         </div>
