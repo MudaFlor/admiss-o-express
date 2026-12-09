@@ -5,6 +5,8 @@ import { logAudit } from "@/lib/audit.server";
 import { currentRegistrationDate } from "@/lib/validation/candidate-registration-date";
 import { isLegacyImportOpen, LEGACY_IMPORT_MAX_ROWS, parseRows } from "@/lib/import/legacy-import";
 import { readAllRows } from "@/lib/import/read-all-rows";
+import { candidateCpfMonthKey, effectiveCandidateRegistrationDate } from "@/lib/validation/candidate-cpf-month";
+import { fail } from "@/lib/errors";
 
 const schema = z.object({
   kind: z.enum(["candidatos", "colaboradores"]),
@@ -29,14 +31,14 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       if (missing.length) throw new Error("Colunas obrigatórias ausentes.");
       if (rows.length > LEGACY_IMPORT_MAX_ROWS) throw new Error(`Máximo de ${LEGACY_IMPORT_MAX_ROWS} linhas por vez.`);
       const { data: existing, error } = await readAllRows((from, to) =>
-        supabase.from("candidates").select("cpf").not("cpf", "is", null).order("id").range(from, to)
+        supabase.from("candidates").select("cpf, data_cadastro, created_at").not("cpf", "is", null).order("id").range(from, to)
       );
       if (error) throw new Error("Não foi possível conferir os cadastros existentes.");
-      const cpfs = new Set((existing ?? []).map((c) => (c.cpf ?? "").replace(/\D/g, "")));
+      const cpfs = new Set((existing ?? []).filter((c) => c.cpf).map((c) => candidateCpfMonthKey(c.cpf ?? "", effectiveCandidateRegistrationDate(c))));
       const toInsert = [];
       for (const r of rows) {
         if (!r.value) { skipped.push({ line: r.line, reason: r.errors.join("; ") }); continue; }
-        if (r.value.cpf && cpfs.has(r.value.cpf)) { skipped.push({ line: r.line, reason: "CPF já cadastrado" }); continue; }
+        if (r.value.cpf && cpfs.has(candidateCpfMonthKey(r.value.cpf, r.value.data_cadastro))) { skipped.push({ line: r.line, reason: "CPF já cadastrado neste mês de inclusão" }); continue; }
         const v = r.value;
         toInsert.push({
           created_by: userId, full_name: v.full_name, data_cadastro: v.data_cadastro, cpf: v.cpf, email: v.email,
@@ -47,7 +49,7 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       }
       if (toInsert.length) {
         const { error: insErr } = await supabase.from("candidates").insert(toInsert);
-        if (insErr) throw new Error("Falha ao gravar candidatos. Nada foi importado.");
+        if (insErr) fail(insErr, "Falha ao gravar candidatos. Nada foi importado.");
         created = toInsert.length;
       }
     } else {

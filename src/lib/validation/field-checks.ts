@@ -1,9 +1,12 @@
 // Validações auxiliares chamadas do servidor.
 // - lookupCep: consulta ViaCEP e retorna endereço estruturado.
-// - checkDuplicateCpf: procura outro candidato ativo com o mesmo CPF.
+// - checkDuplicateCpf: procura outro candidato com o mesmo CPF no mês de inclusão.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeCpf } from "@/lib/cpf";
+import { candidateCpfMonthKey, effectiveCandidateRegistrationDate } from "./candidate-cpf-month";
+import { readAllRows } from "@/lib/import/read-all-rows";
+import { fail } from "@/lib/errors";
 
 export interface CepInfo {
   cep: string;
@@ -38,12 +41,16 @@ export async function lookupCep(rawCep: string): Promise<CepInfo | null> {
   }
 }
 
-export async function checkDuplicateCpf(cpf: string, excludeCandidateId?: string): Promise<{ duplicate: boolean; candidate_id?: string }>{
+export async function checkDuplicateCpf(cpf: string, registrationDate: string, excludeCandidateId?: string): Promise<{ duplicate: boolean; candidate_id?: string }>{
   const norm = normalizeCpf(cpf);
   if (norm.length !== 11) return { duplicate: false };
-  let q = supabaseAdmin.from("candidates").select("id").eq("cpf", norm).is("deletion_requested_at", null);
-  if (excludeCandidateId) q = q.neq("id", excludeCandidateId);
-  const { data } = await q.limit(1);
-  const first = data?.[0];
+  const key = candidateCpfMonthKey(norm, registrationDate);
+  const { data, error } = await readAllRows((from, to) => {
+    let q = supabaseAdmin.from("candidates").select("id, data_cadastro, created_at").eq("cpf", norm);
+    if (excludeCandidateId) q = q.neq("id", excludeCandidateId);
+    return q.order("id").range(from, to);
+  });
+  if (error) fail(error);
+  const first = data?.find((row) => candidateCpfMonthKey(norm, effectiveCandidateRegistrationDate(row)) === key);
   return first ? { duplicate: true, candidate_id: first.id } : { duplicate: false };
 }

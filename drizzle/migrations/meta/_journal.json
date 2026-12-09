@@ -134,6 +134,13 @@
       "when": 1796729452567,
       "tag": "0018_add_hr_aso_document",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796830659637,
+      "tag": "0019_candidate_cpf_unique_per_registration_month",
+      "breakpoints": true
     }
   ]
 }

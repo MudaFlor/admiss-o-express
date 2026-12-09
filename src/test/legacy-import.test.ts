@@ -3,6 +3,15 @@ import { isLegacyImportOpen, parseRows, toIsoDate } from "@/lib/import/legacy-im
 import { readAllRows } from "@/lib/import/read-all-rows";
 
 describe("importação de cadastros antigos", () => {
+  it("permite CPF repetido em meses diferentes na planilha de candidatos", () => {
+    const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF\n30/11/2026;Ana;52998224725\n01/12/2026;Ana;52998224725\n01/12/2025;Ana;52998224725");
+    expect(rows.filter((row) => row.value)).toHaveLength(3);
+  });
+  it("rejeita CPF repetido no mesmo mês e ano na planilha de candidatos", () => {
+    const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF\n01/12/2026;Ana;52998224725\n31/12/2026;Ana;52998224725");
+    expect(rows.filter((row) => row.value)).toHaveLength(1);
+    expect(rows[1]?.value).toBeNull();
+  });
   it("fica disponível só até o prazo", () => {
     expect(isLegacyImportOpen("2027-01-31")).toBe(true);
     expect(isLegacyImportOpen("2027-02-01")).toBe(false);

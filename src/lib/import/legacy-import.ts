@@ -1,5 +1,6 @@
 /** Importação temporária de cadastros antigos: parser de planilha colada/CSV e validação pura. */
 import { isValidCpf } from "@/lib/cpf";
+import { candidateCpfMonthKey } from "@/lib/validation/candidate-cpf-month";
 
 /** Último dia (inclusive, horário de São Paulo) em que a importação fica disponível. */
 export const LEGACY_IMPORT_UNTIL = "2027-01-31";
@@ -135,7 +136,11 @@ export function parseRows(kind: ImportKind, text: string) {
       const st = get(cells, "status");
       const status = st ? STATUS[strip(st)] : "pendente";
       if (!status) errors.push("Status desconhecido");
-      if (cpf) { if (seenKey.has(cpf)) errors.push("CPF repetido na planilha"); seenKey.add(cpf); }
+      if (cpf && date) {
+        const key = candidateCpfMonthKey(cpf, date);
+        if (seenKey.has(key)) errors.push("CPF repetido no mesmo mês de inclusão na planilha");
+        seenKey.add(key);
+      }
       const value: CandidateRow | null = errors.length ? null : {
         data_cadastro: date!, full_name: name, cpf, email, phone: get(cells, "phone") || null,
         position: get(cells, "position") || null, cidade: get(cells, "cidade") || null,

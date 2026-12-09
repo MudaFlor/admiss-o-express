@@ -4,6 +4,7 @@ import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isValidCpf, normalizeCpf } from "@/lib/cpf";
+import { effectiveCandidateRegistrationDate } from "@/lib/validation/candidate-cpf-month";
 import { runOcr } from "@/lib/ocr/provider.server";
 import { isIllegible, ILLEGIBLE_MESSAGE, isCtpsDigital, CTPS_DIGITAL_MESSAGE } from "@/lib/ocr/legibility";
 import { parseResumeFromStorage } from "@/lib/ai/resume-parser.server";
@@ -394,7 +395,7 @@ export const checkCpfDuplicate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await assertRateLimitPersisted(`portal:read:${clientIp()}`, LIMIT_READ);
     const candidate = await loadByToken(data.token);
-    return await checkDuplicateCpf(data.cpf, candidate.id);
+    return await checkDuplicateCpf(data.cpf, effectiveCandidateRegistrationDate(candidate), candidate.id);
   });
 
 export const getRequiredDocuments = createServerFn({ method: "POST" })
