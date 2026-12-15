@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listNumerologyProfiles } from "@/lib/disc.functions";
-import { NumerologyConsultation, type ConsultationPrefill } from "@/components/NumerologyConsultation";
+import { NumerologyConsultation, personKey, type ConsultationPrefill } from "@/components/NumerologyConsultation";
 import { NUMEROLOGY_ETHICS_NOTICE, NUMEROLOGY_MEANINGS, type NumerologyNumber } from "@/lib/profile/numerology";
 
 type Item = Awaited<ReturnType<typeof listNumerologyProfiles>>[number];
@@ -44,7 +44,7 @@ export function NumerologyProfilePanel() {
         <AlertDescription>{NUMEROLOGY_ETHICS_NOTICE}</AlertDescription>
       </Alert>
 
-      <NumerologyConsultation prefill={prefill} />
+      <NumerologyConsultation people={q.data ?? []} prefill={prefill} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -74,13 +74,14 @@ export function NumerologyProfilePanel() {
         : q.error ? <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p>
         : rows.length === 0 ? <p className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Nenhum cadastro encontrado.</p>
         : <div className="space-y-2">
-          {withProfile.map((row) => <NumerologyRow key={`${row.tipo}-${row.id}`} row={row} open={openId === `${row.tipo}-${row.id}`} onToggle={() => setOpenId(openId === `${row.tipo}-${row.id}` ? null : `${row.tipo}-${row.id}`)} onConsult={() => setPrefill({ nome: row.nome, birthDate: row.numerology!.birthDate, nonce: Date.now() })} />)}
+          {withProfile.map((row) => <NumerologyRow key={`${row.tipo}-${row.id}`} row={row} open={openId === `${row.tipo}-${row.id}`} onToggle={() => setOpenId(openId === `${row.tipo}-${row.id}` ? null : `${row.tipo}-${row.id}`)} onConsult={() => setPrefill({ key: personKey(row), nonce: Date.now() })} />)}
           {missing.length > 0 && numero === "todos" && <section className="space-y-2 pt-4">
             <h3 className="text-sm font-medium">Cadastros sem data de nascimento válida</h3>
             <p className="text-xs text-muted-foreground">Complete ou corrija a data na ficha para calcular a tendência.</p>
             {missing.map((row) => <div key={`${row.tipo}-${row.id}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-4">
               <CalendarDays className="h-4 w-4 text-muted-foreground" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{row.nome}</p><p className="text-xs text-muted-foreground">{row.tipo === "colaborador" ? "Colaborador" : "Candidato"}{row.cargo && ` · ${row.cargo}`}</p></div>
+              <Button size="sm" variant="ghost" onClick={() => setPrefill({ key: personKey(row), nonce: Date.now() })}>Consulta pendente</Button>
               <PersonLink row={row} label="Abrir ficha" />
             </div>)}
           </section>}

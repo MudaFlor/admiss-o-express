@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Copy, History, ListChecks, Loader2, Sparkles, Target, ThumbsUp } from "lucide-react";
+import { AlertTriangle, CalendarClock, Copy, ExternalLink, History, ListChecks, Loader2, Sparkles, Target, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,16 +12,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createNumerologyConsultation, listNumerologyConsultations } from "@/lib/numerology.functions";
 import { NUMEROLOGY_MEANINGS } from "@/lib/profile/numerology";
 import {
-  AREAS, DESAFIOS, MAX_DESAFIOS, MIN_BIRTH_DATE, MOMENTOS, SYNTHESIS_ROWS, calculateProfessionalNumerology,
+  AREAS, DESAFIOS, MAX_DESAFIOS, MOMENTOS, SYNTHESIS_ROWS, calculateProfessionalNumerology,
   formatNumerologyReport, saoPauloToday, validateConsultationBirthDate, type NumerologyConsultation as Consultation,
 } from "@/lib/profile/numerology-consultation";
 
-export type ConsultationPrefill = { nome: string; birthDate: string; nonce: number };
+export type ConsultationPerson = {
+  id: string;
+  tipo: "candidato" | "colaborador";
+  nome: string;
+  cargo: string;
+  numerology: { birthDate: string; displayDate: string } | null;
+};
+export type ConsultationPrefill = { key: string; nonce: number };
+export const personKey = (person: Pick<ConsultationPerson, "tipo" | "id">) => `${person.tipo}-${person.id}`;
+const plain = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 type Momento = (typeof MOMENTOS)[number];
 type Desafio = (typeof DESAFIOS)[number];
 const NONE = "nao-informado";
 
-export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefill | null }) {
+export function NumerologyConsultation({ people, prefill }: { people: ConsultationPerson[]; prefill: ConsultationPrefill | null }) {
   const create = useServerFn(createNumerologyConsultation);
   const list = useServerFn(listNumerologyConsultations);
   const qc = useQueryClient();
@@ -28,8 +38,8 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
   const sectionRef = useRef<HTMLElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  const [birthDate, setBirthDate] = useState("");
-  const [nome, setNome] = useState("");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [momento, setMomento] = useState<Momento | null>(null);
   const [area, setArea] = useState<string>(NONE);
   const [outraArea, setOutraArea] = useState("");
@@ -39,8 +49,8 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
 
   useEffect(() => {
     if (!prefill) return;
-    setBirthDate(prefill.birthDate);
-    setNome(prefill.nome);
+    setSelectedKey(prefill.key);
+    setSearch("");
     setDateError(null);
     sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [prefill]);
@@ -56,11 +66,21 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível gerar a análise."),
   });
 
+  // A data vem sempre do cadastro; sem data válida a consulta fica pendente.
+  const person = useMemo(() => people.find((item) => personKey(item) === selectedKey) ?? null, [people, selectedKey]);
+  const birthDate = person?.numerology?.birthDate ?? "";
+  const pending = Boolean(person && !person.numerology);
+  const matches = useMemo(() => {
+    const term = plain(search);
+    return term.length < 2 ? [] : people.filter((item) => plain(item.nome).includes(term)).slice(0, 8);
+  }, [people, search]);
   const preview = calculateProfessionalNumerology(birthDate);
   const areaValue = area === NONE ? "" : area === "Outra" ? outraArea.trim() || "Outra" : area;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!person) { setDateError("Escolha uma pessoa do cadastro."); return; }
+    if (pending) return;
     const check = validateConsultationBirthDate(birthDate, saoPauloToday());
     if (!check.ok) { setDateError(check.message); return; }
     setDateError(null);
@@ -68,7 +88,7 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
       data: {
         birth_date: check.iso,
         desafios,
-        ...(nome.trim() ? { person_name: nome.trim() } : {}),
+        person_name: person.nome.trim().slice(0, 120),
         ...(momento ? { momento } : {}),
         ...(areaValue ? { area: areaValue } : {}),
       },
@@ -84,24 +104,42 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
     <section ref={sectionRef} aria-labelledby="consulta-numerologica" className="scroll-mt-4 space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
         <h2 id="consulta-numerologica" className="flex items-center gap-2 font-display text-xl font-semibold"><Target className="h-5 w-5 text-primary" /> Consulta aprofundada</h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Informe a data de nascimento e, se quiser, o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Escolha a pessoa: a data de nascimento vem automaticamente do cadastro. Se quiser, informe o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>
       </div>
 
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="consulta-data">Data de nascimento <span className="text-destructive">*</span></Label>
-            <Input id="consulta-data" type="date" required min={MIN_BIRTH_DATE} max={saoPauloToday()} value={birthDate}
-              onChange={(event) => { setBirthDate(event.target.value); setDateError(null); }}
-              aria-invalid={Boolean(dateError)} aria-describedby={dateError ? "consulta-data-erro" : undefined} />
-            {dateError ? <p id="consulta-data-erro" role="alert" className="text-sm text-destructive">{dateError}</p>
-              : preview && <p className="text-xs text-muted-foreground">Número do Dia {preview.dayNumber} · Caminho de Vida {preview.lifePath}{preview.masterNumber ? ` (mestre ${preview.masterNumber})` : ""}</p>}
+        {!person ? <div className="space-y-1.5">
+          <Label htmlFor="consulta-pessoa">Pessoa <span className="text-destructive">*</span></Label>
+          <Input id="consulta-pessoa" value={search} onChange={(event) => { setSearch(event.target.value); setDateError(null); }} placeholder="Buscar candidato ou colaborador pelo nome" autoComplete="off"
+            aria-invalid={Boolean(dateError)} aria-describedby={dateError ? "consulta-data-erro" : undefined} className="md:max-w-md" />
+          {dateError && <p id="consulta-data-erro" role="alert" className="text-sm text-destructive">{dateError}</p>}
+          {plain(search).length >= 2 && (matches.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum cadastro encontrado com esse nome.</p>
+            : <ul className="grid gap-1 md:max-w-xl">
+              {matches.map((item) => <li key={personKey(item)}>
+                <button type="button" onClick={() => { setSelectedKey(personKey(item)); setSearch(""); setDateError(null); }}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-2.5 text-left hover:bg-muted/50">
+                  <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.nome}</span><span className="block truncate text-xs text-muted-foreground">{item.tipo === "colaborador" ? "Colaborador" : "Candidato"}{item.cargo && ` · ${item.cargo}`}</span></span>
+                  {item.numerology ? <span className="shrink-0 text-xs text-muted-foreground">{item.numerology.displayDate}</span> : <Badge variant="secondary" className="shrink-0">Data pendente</Badge>}
+                </button>
+              </li>)}
+            </ul>)}
+        </div> : <div className="space-y-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{person.nome}</p>
+              <p className="truncate text-xs text-muted-foreground">{person.tipo === "colaborador" ? "Colaborador" : "Candidato"}{person.cargo && ` · ${person.cargo}`}</p>
+              {person.numerology && <p className="mt-1 text-sm">Data de nascimento no cadastro: <span className="font-medium">{person.numerology.displayDate}</span></p>}
+              {preview && <p className="text-xs text-muted-foreground">Número do Dia {preview.dayNumber} · Caminho de Vida {preview.lifePath}{preview.masterNumber ? ` (mestre ${preview.masterNumber})` : ""}</p>}
+            </div>
+            <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => { setSelectedKey(null); setDateError(null); }}>Trocar pessoa</Button>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="consulta-nome">Nome <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-            <Input id="consulta-nome" value={nome} maxLength={120} onChange={(event) => setNome(event.target.value)} placeholder="Para identificar a consulta no histórico" />
-          </div>
-        </div>
+          {pending && <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
+            <CalendarClock className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <p className="min-w-0 flex-1 text-sm"><span className="font-medium">Pendente:</span> a data de nascimento não está preenchida no cadastro. Complete a ficha para liberar a consulta.</p>
+            <Button asChild size="sm" variant="outline"><Link to={person.tipo === "colaborador" ? "/colaboradores/$id" : "/candidatos/$id"} params={{ id: person.id }}>Abrir ficha<ExternalLink className="ml-1 h-3 w-3" /></Link></Button>
+          </div>}
+          {dateError && <p id="consulta-data-erro" role="alert" className="text-sm text-destructive">{dateError}</p>}
+        </div>}
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Momento profissional atual <span className="font-normal text-muted-foreground">(opcional)</span></legend>
@@ -134,7 +172,7 @@ export function NumerologyConsultation({ prefill }: { prefill: ConsultationPrefi
           </div>
         </fieldset>
 
-        <Button type="submit" disabled={generate.isPending}>
+        <Button type="submit" disabled={generate.isPending || pending}>
           {generate.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando análise…</> : <><Sparkles className="mr-2 h-4 w-4" /> Gerar análise</>}
         </Button>
         {generate.isPending && <p className="text-xs text-muted-foreground" role="status">Isso pode levar até um minuto.</p>}
