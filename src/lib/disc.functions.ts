@@ -5,6 +5,9 @@ import { fail } from "@/lib/errors";
 import { logAudit } from "@/lib/audit.server";
 import { DISC_GROUPS, scoreDisc, type DiscFactor } from "@/lib/disc/questions";
 import { isV2Set, nextQuestionSet, profileAnswersSchema, profileIntroSchema, questionSetById } from "@/lib/profile/questions";
+import { calculateBirthNumerology } from "@/lib/profile/numerology";
+import { consolidateFicha } from "@/lib/ficha-consolidation";
+import { readAllRows } from "@/lib/import/read-all-rows";
 
 const Target = z
   .object({ candidate_id: z.string().uuid().optional(), employee_id: z.string().uuid().optional() })
@@ -235,4 +238,61 @@ export const searchProfilePeople = createServerFn({ method: "POST" })
       ...(es.data ?? []).map((e) => ({ ...e, tipo: "colaborador" as const })),
       ...(cs.data ?? []).map((c) => ({ ...c, tipo: "candidato" as const })),
     ];
+  });
+
+type NumerologyCandidate = { id: string; full_name: string; position: string | null; form_data: unknown };
+type NumerologyEmployee = { id: string; full_name: string; position: string | null; birth_date: string | null };
+type NumerologyDocument = { id: string; candidate_id: string; type: string; dependent_id: string | null; ocr_data: unknown };
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+/** Tendência simbólica somente para o RH, calculada localmente sem enviar nascimento a serviços de IA. */
+export const listNumerologyProfiles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isHr } = await context.supabase.rpc("is_hr", { _user_id: context.userId });
+    if (!isHr) throw new Error("Acesso restrito ao RH");
+    const [candidates, employees, documents] = await Promise.all([
+      readAllRows<NumerologyCandidate>((from, to) => context.supabase
+        .from("candidates").select("id, full_name, position, form_data").order("id").range(from, to)),
+      readAllRows<NumerologyEmployee>((from, to) => context.supabase
+        .from("employees").select("id, full_name, position, birth_date").order("id").range(from, to)),
+      readAllRows<NumerologyDocument>((from, to) => context.supabase
+        .from("documents").select("id, candidate_id, type, dependent_id, ocr_data")
+        .in("type", ["rg", "cnh", "cpf", "titulo_eleitor"]).is("deleted_at", null).order("id").range(from, to)),
+    ]);
+    for (const result of [candidates, employees, documents]) {
+      if (result.error) fail(result.error, "Não foi possível carregar as datas de nascimento. Tente novamente.");
+    }
+    const docsByCandidate = new Map<string, NumerologyDocument[]>();
+    for (const document of documents.data ?? []) {
+      const list = docsByCandidate.get(document.candidate_id) ?? [];
+      list.push(document);
+      docsByCandidate.set(document.candidate_id, list);
+    }
+    const candidateRows = (candidates.data ?? []).map((candidate) => {
+      const form = record(candidate.form_data);
+      const recruitment = record(form.perfil_recrutamento);
+      const birth = consolidateFicha(
+        { ...recruitment, ...form },
+        docsByCandidate.get(candidate.id) ?? [],
+      ).data.data_nascimento;
+      return {
+        id: candidate.id,
+        tipo: "candidato" as const,
+        nome: candidate.full_name,
+        cargo: candidate.position ?? "",
+        numerology: calculateBirthNumerology(birth),
+      };
+    });
+    const employeeRows = (employees.data ?? []).map((employee) => ({
+      id: employee.id,
+      tipo: "colaborador" as const,
+      nome: employee.full_name,
+      cargo: employee.position ?? "",
+      numerology: calculateBirthNumerology(employee.birth_date),
+    }));
+    return [...candidateRows, ...employeeRows].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   });
