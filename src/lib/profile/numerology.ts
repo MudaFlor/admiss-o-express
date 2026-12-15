@@ -1,7 +1,7 @@
 export const NUMEROLOGY_ETHICS_NOTICE =
   "Leitura simbólica de numerologia, sem comprovação científica. Use apenas para reflexão e autoconhecimento; nunca como critério de recrutamento, avaliação de desempenho, promoção, remuneração ou desligamento.";
 
-export type NumerologyNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 11 | 22 | 33;
+export type NumerologyNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export type NumerologyMeaning = {
   title: string;
@@ -75,27 +75,6 @@ export const NUMEROLOGY_MEANINGS: Record<NumerologyNumber, NumerologyMeaning> = 
     attention: "Idealização, dificuldade de encerrar ciclos ou colocar as necessidades alheias sempre primeiro.",
     development: "Traduzir propósito em limites, prioridades e ações concretas.",
   },
-  11: {
-    title: "Intuição e inspiração",
-    summary: "Número mestre simbolicamente associado à sensibilidade e à inspiração, com a cooperação do número 2 como base.",
-    tendencies: ["Intuição", "Inspiração", "Sensibilidade", "Cooperação"],
-    attention: "Sobrecarga emocional, expectativas elevadas ou dificuldade de organizar tantas percepções.",
-    development: "Registrar ideias, validar percepções com fatos e manter rotinas de organização.",
-  },
-  22: {
-    title: "Construção estratégica",
-    summary: "Número mestre simbolicamente associado à execução de projetos amplos, com a organização do número 4 como base.",
-    tendencies: ["Visão de longo prazo", "Execução", "Organização", "Grandes projetos"],
-    attention: "Autocobrança, excesso de responsabilidade ou dificuldade de dividir grandes objetivos.",
-    development: "Dividir a visão em etapas mensuráveis e distribuir responsabilidades.",
-  },
-  33: {
-    title: "Cuidado e contribuição",
-    summary: "Número mestre simbolicamente associado ao ensino e à contribuição humana, com o cuidado do número 6 como base.",
-    tendencies: ["Acolhimento", "Ensino", "Contribuição", "Responsabilidade"],
-    attention: "Excesso de doação, perfeccionismo ou tendência de assumir problemas que não são seus.",
-    development: "Cuidar com limites claros e compartilhar a responsabilidade pelo desenvolvimento das pessoas.",
-  },
 };
 
 export type BirthNumerology = {
@@ -127,7 +106,7 @@ function sumDigits(value: number): number {
   return String(value).split("").reduce((total, digit) => total + Number(digit), 0);
 }
 
-/** Soma todos os algarismos da data completa e preserva 11, 22 e 33 quando surgirem na redução. */
+/** Soma todos os algarismos da data completa e repete a soma até restar um único algarismo de 1 a 9. */
 export function calculateBirthNumerology(value: string | null | undefined): BirthNumerology | null {
   const date = parseBirthDate(value);
   if (!date) return null;
@@ -135,11 +114,11 @@ export function calculateBirthNumerology(value: string | null | undefined): Birt
   const firstSum = digits.reduce((total, digit) => total + Number(digit), 0);
   const steps = [firstSum];
   let number = firstSum;
-  while (number > 9 && number !== 11 && number !== 22 && number !== 33) {
+  while (number > 9) {
     number = sumDigits(number);
     steps.push(number);
   }
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 22, 33].includes(number)) return null;
+  if (number < 1 || number > 9) return null;
   const displayDate = `${String(date.day).padStart(2, "0")}/${String(date.month).padStart(2, "0")}/${date.year}`;
   const calculation = `${displayDate} → ${digits.join(" + ")} = ${steps[0]}${steps.slice(1).map((step, index) => ` → ${String(steps[index]).split("").join(" + ")} = ${step}`).join("")}`;
   return { birthDate: date.iso, displayDate, number: number as NumerologyNumber, meaning: NUMEROLOGY_MEANINGS[number as NumerologyNumber], calculation };

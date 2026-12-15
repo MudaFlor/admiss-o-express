@@ -45,7 +45,7 @@ export function NumerologyProfilePanel() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><Sparkles className="h-5 w-5 text-primary" /> Tendência profissional por numerologia</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Soma dos algarismos da data completa de nascimento, com preservação dos números mestres 11, 22 e 33. O resultado é calculado automaticamente, sem IA.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Soma dos algarismos da data completa de nascimento, reduzida até restar um único algarismo de 1 a 9. O resultado é calculado automaticamente, sem IA.</p>
         </div>
         {q.data && <div className="flex gap-2"><Badge variant="outline">{q.data.length - totalMissing} calculados</Badge><Badge variant="secondary">{totalMissing} sem data válida</Badge></div>}
       </div>

@@ -18,12 +18,30 @@ describe("tendência numerológica pela data completa", () => {
     expect(calculateBirthNumerology("1978-05-23T00:00:00.000Z")?.number).toBe(8);
   });
 
-  it("preserva o número mestre 22 na soma inicial", () => {
-    expect(calculateBirthNumerology("01/01/1991")?.number).toBe(22);
+  it("reduz o número mestre 22 até um único algarismo", () => {
+    const result = calculateBirthNumerology("01/01/1991");
+    expect(result?.number).toBe(4);
+    expect(result?.calculation).toContain("= 22 → 2 + 2 = 4");
   });
 
-  it("preserva um número mestre encontrado durante a redução", () => {
-    expect(calculateBirthNumerology("29/09/1989")?.number).toBe(11);
+  it("reduz o número mestre 11 encontrado durante a redução", () => {
+    const result = calculateBirthNumerology("29/09/1989");
+    expect(result?.number).toBe(2);
+    expect(result?.calculation).toContain("= 47 → 4 + 7 = 11 → 1 + 1 = 2");
+  });
+
+  it("reduz o número mestre 33 até um único algarismo", () => {
+    expect(calculateBirthNumerology("06/06/1992")?.number).toBe(6);
+  });
+
+  it("sempre devolve um único algarismo de 1 a 9", () => {
+    const dates = ["01/01/1991", "29/09/1989", "06/06/1992", "31/12/1999", "04/04/2004", "23/05/1978", "15/12/2026", "29/02/2024"];
+    for (const date of dates) {
+      const number = calculateBirthNumerology(date)?.number;
+      expect(number).toBeGreaterThanOrEqual(1);
+      expect(number).toBeLessThanOrEqual(9);
+      expect(Number.isInteger(number)).toBe(true);
+    }
   });
 
   it("rejeita datas de calendário inválidas", () => {
@@ -47,12 +65,13 @@ describe("tendência numerológica pela data completa", () => {
     [7, "Análise e profundidade"],
     [8, "Estratégia e realização"],
     [9, "Empatia e propósito"],
-    [11, "Intuição e inspiração"],
-    [22, "Construção estratégica"],
-    [33, "Cuidado e contribuição"],
   ] as const)("oferece uma leitura para o número %i", (number, title) => {
     expect(NUMEROLOGY_MEANINGS[number].title).toBe(title);
     expect(NUMEROLOGY_MEANINGS[number].tendencies.length).toBeGreaterThan(0);
     expect(NUMEROLOGY_MEANINGS[number].development.length).toBeGreaterThan(20);
+  });
+
+  it("não mantém leituras para números mestres", () => {
+    expect(Object.keys(NUMEROLOGY_MEANINGS).map(Number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });
