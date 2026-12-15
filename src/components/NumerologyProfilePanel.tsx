@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listNumerologyProfiles } from "@/lib/disc.functions";
+import { NumerologyConsultation, type ConsultationPrefill } from "@/components/NumerologyConsultation";
 import { NUMEROLOGY_ETHICS_NOTICE, NUMEROLOGY_MEANINGS, type NumerologyNumber } from "@/lib/profile/numerology";
 
 type Item = Awaited<ReturnType<typeof listNumerologyProfiles>>[number];
@@ -21,6 +22,7 @@ export function NumerologyProfilePanel() {
   const [tipo, setTipo] = useState("todos");
   const [numero, setNumero] = useState("todos");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<ConsultationPrefill | null>(null);
 
   const rows = useMemo(() => (q.data ?? []).filter((row) => {
     const text = `${row.nome} ${row.cargo}`.toLocaleLowerCase("pt-BR");
@@ -42,10 +44,12 @@ export function NumerologyProfilePanel() {
         <AlertDescription>{NUMEROLOGY_ETHICS_NOTICE}</AlertDescription>
       </Alert>
 
+      <NumerologyConsultation prefill={prefill} />
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><Sparkles className="h-5 w-5 text-primary" /> Tendência profissional por numerologia</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Soma dos algarismos da data completa de nascimento, reduzida até restar um único algarismo de 1 a 9. O resultado é calculado automaticamente, sem IA.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Soma dos algarismos da data completa de nascimento, reduzida até restar um único algarismo de 1 a 9. Esta lista é calculada automaticamente, sem IA.</p>
         </div>
         {q.data && <div className="flex gap-2"><Badge variant="outline">{q.data.length - totalMissing} calculados</Badge><Badge variant="secondary">{totalMissing} sem data válida</Badge></div>}
       </div>
@@ -70,7 +74,7 @@ export function NumerologyProfilePanel() {
         : q.error ? <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p>
         : rows.length === 0 ? <p className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Nenhum cadastro encontrado.</p>
         : <div className="space-y-2">
-          {withProfile.map((row) => <NumerologyRow key={`${row.tipo}-${row.id}`} row={row} open={openId === `${row.tipo}-${row.id}`} onToggle={() => setOpenId(openId === `${row.tipo}-${row.id}` ? null : `${row.tipo}-${row.id}`)} />)}
+          {withProfile.map((row) => <NumerologyRow key={`${row.tipo}-${row.id}`} row={row} open={openId === `${row.tipo}-${row.id}`} onToggle={() => setOpenId(openId === `${row.tipo}-${row.id}` ? null : `${row.tipo}-${row.id}`)} onConsult={() => setPrefill({ nome: row.nome, birthDate: row.numerology!.birthDate, nonce: Date.now() })} />)}
           {missing.length > 0 && numero === "todos" && <section className="space-y-2 pt-4">
             <h3 className="text-sm font-medium">Cadastros sem data de nascimento válida</h3>
             <p className="text-xs text-muted-foreground">Complete ou corrija a data na ficha para calcular a tendência.</p>
@@ -85,7 +89,7 @@ export function NumerologyProfilePanel() {
   );
 }
 
-function NumerologyRow({ row, open, onToggle }: { row: Item; open: boolean; onToggle: () => void }) {
+function NumerologyRow({ row, open, onToggle, onConsult }: { row: Item; open: boolean; onToggle: () => void; onConsult: () => void }) {
   const result = row.numerology!;
   return (
     <article className="rounded-xl border bg-card">
@@ -96,7 +100,7 @@ function NumerologyRow({ row, open, onToggle }: { row: Item; open: boolean; onTo
         <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <div className="space-y-4 border-t p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">Número {result.number} · {result.meaning.title}</p><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{result.meaning.summary}</p></div><PersonLink row={row} label="Abrir ficha" /></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">Número {result.number} · {result.meaning.title}</p><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{result.meaning.summary}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" onClick={onConsult}><Sparkles className="mr-1 h-3 w-3" /> Consulta aprofundada</Button><PersonLink row={row} label="Abrir ficha" /></div></div>
         <div><p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Tendências simbólicas</p><div className="flex flex-wrap gap-2">{result.meaning.tendencies.map((tendency) => <Badge key={tendency} variant="secondary">{tendency}</Badge>)}</div></div>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">Ponto para reflexão</p><p className="mt-1 text-sm text-muted-foreground">{result.meaning.attention}</p></div>

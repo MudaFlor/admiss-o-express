@@ -956,6 +956,52 @@ export type Database = {
           },
         ]
       }
+      numerology_consultations: {
+        Row: {
+          area: string | null
+          birth_date: string
+          created_at: string
+          created_by: string
+          day_number: number
+          desafios: string[]
+          id: string
+          life_path: number
+          master_number: number | null
+          momento: string | null
+          person_name: string | null
+          report: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          birth_date: string
+          created_at?: string
+          created_by: string
+          day_number: number
+          desafios?: string[]
+          id?: string
+          life_path: number
+          master_number?: number | null
+          momento?: string | null
+          person_name?: string | null
+          report: NonNullable<Json>
+        }
+        Update: {
+          area?: string | null
+          birth_date?: string
+          created_at?: string
+          created_by?: string
+          day_number?: number
+          desafios?: string[]
+          id?: string
+          life_path?: number
+          master_number?: number | null
+          momento?: string | null
+          person_name?: string | null
+          report?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           company_name: string | null
