@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBirthNumerology, NUMEROLOGY_MEANINGS, parseBirthDate } from "./numerology";
+import { calculateBirthNumerology, NUMEROLOGY_MEANINGS, parseBirthDate, uniqueNumerologyPeople } from "./numerology";
 
 describe("tendência numerológica pela data completa", () => {
   it("soma dia, mês e ano até chegar a 8", () => {
@@ -73,5 +73,47 @@ describe("tendência numerológica pela data completa", () => {
 
   it("não mantém leituras para números mestres", () => {
     expect(Object.keys(NUMEROLOGY_MEANINGS).map(Number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+});
+
+describe("pessoas únicas na tendência numerológica", () => {
+  const employee = {
+    id: "employee-1",
+    tipo: "colaborador" as const,
+    nome: "  Maria   da Silva ",
+    numerology: calculateBirthNumerology("1990-04-10"),
+  };
+  const sameCandidate = {
+    id: "candidate-1",
+    tipo: "candidato" as const,
+    nome: "maria da silva",
+    numerology: calculateBirthNumerology("10/04/1990"),
+  };
+
+  it("mostra uma só vez o mesmo nome e a mesma data, preferindo o colaborador", () => {
+    const result = uniqueNumerologyPeople([employee, sameCandidate]);
+    expect(result).toHaveLength(1);
+    expect(result[0]?.id).toBe("employee-1");
+  });
+
+  it("ignora diferenças de acentos, maiúsculas e espaços no mesmo nome", () => {
+    const accented = { ...sameCandidate, nome: "MARÍA DA SÍLVA" };
+    expect(uniqueNumerologyPeople([employee, accented])).toHaveLength(1);
+  });
+
+  it("mantém cadastros com o mesmo nome e datas de nascimento diferentes", () => {
+    const otherBirth = { ...sameCandidate, numerology: calculateBirthNumerology("11/04/1990") };
+    expect(uniqueNumerologyPeople([employee, otherBirth])).toHaveLength(2);
+  });
+
+  it("mantém pessoas diferentes que nasceram na mesma data", () => {
+    const otherPerson = { ...sameCandidate, nome: "João Santos" };
+    expect(uniqueNumerologyPeople([employee, otherPerson])).toHaveLength(2);
+  });
+
+  it("não une cadastros sem data de nascimento válida", () => {
+    const withoutBirth = { ...employee, numerology: null };
+    const alsoWithoutBirth = { ...sameCandidate, numerology: null };
+    expect(uniqueNumerologyPeople([withoutBirth, alsoWithoutBirth])).toHaveLength(2);
   });
 });

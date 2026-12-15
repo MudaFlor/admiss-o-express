@@ -85,6 +85,34 @@ export type BirthNumerology = {
   calculation: string;
 };
 
+type NumerologyPerson = {
+  nome: string;
+  numerology: BirthNumerology | null;
+};
+
+function normalizedPersonName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("pt-BR");
+}
+
+/** Exibe uma só vez a pessoa com mesmo nome e mesma data de nascimento válida. */
+export function uniqueNumerologyPeople<T extends NumerologyPerson>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const birthDate = row.numerology?.birthDate;
+    const name = normalizedPersonName(row.nome);
+    if (!birthDate || !name) return true;
+    const key = `${name}|${birthDate}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function validDate(year: number, month: number, day: number): boolean {
   if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
   const date = new Date(Date.UTC(year, month - 1, day));

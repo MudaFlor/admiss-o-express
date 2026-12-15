@@ -5,7 +5,7 @@ import { fail } from "@/lib/errors";
 import { logAudit } from "@/lib/audit.server";
 import { DISC_GROUPS, scoreDisc, type DiscFactor } from "@/lib/disc/questions";
 import { isV2Set, nextQuestionSet, profileAnswersSchema, profileIntroSchema, questionSetById } from "@/lib/profile/questions";
-import { calculateBirthNumerology } from "@/lib/profile/numerology";
+import { calculateBirthNumerology, uniqueNumerologyPeople } from "@/lib/profile/numerology";
 import { consolidateFicha } from "@/lib/ficha-consolidation";
 import { readAllRows } from "@/lib/import/read-all-rows";
 
@@ -294,5 +294,5 @@ export const listNumerologyProfiles = createServerFn({ method: "POST" })
       cargo: employee.position ?? "",
       numerology: calculateBirthNumerology(employee.birth_date),
     }));
-    return [...candidateRows, ...employeeRows].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    return uniqueNumerologyPeople([...employeeRows, ...candidateRows]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   });
