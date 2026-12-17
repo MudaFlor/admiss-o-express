@@ -1,6 +1,7 @@
 /** Importação temporária de cadastros antigos: parser de planilha colada/CSV e validação pura. */
 import { isValidCpf } from "@/lib/cpf";
 import { candidateCpfMonthKey } from "@/lib/validation/candidate-cpf-month";
+import { dateEntryToIso } from "@/lib/date-entry";
 
 /** Último dia (inclusive, horário de São Paulo) em que a importação fica disponível. */
 export const LEGACY_IMPORT_UNTIL = "2027-01-31";
@@ -64,20 +65,11 @@ export function parseTable(text: string): string[][] {
   });
 }
 
-/** Aceita dd/mm/aaaa, dd-mm-aaaa ou aaaa-mm-dd; devolve aaaa-mm-dd válido ou null. */
+/** Aceita datas coladas e oito algarismos; devolve aaaa-mm-dd válido ou null. */
 export function toIsoDate(v: string): string | null {
   const s = v.trim();
-  let y: string, m: string, d: string;
-  let r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (r) { y = r[1]!; m = r[2]!; d = r[3]!; }
-  else {
-    r = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
-    if (!r) return null;
-    d = r[1]!; m = r[2]!; y = r[3]!;
-  }
-  const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-  const dt = new Date(`${iso}T12:00:00Z`);
-  return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso ? iso : null;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  return dateEntryToIso(iso ? `${iso[1]}-${iso[2]!.padStart(2, "0")}-${iso[3]!.padStart(2, "0")}` : s);
 }
 
 const STATUS: Record<string, "pendente" | "em_analise" | "aprovado" | "rejeitado" | "admitido"> = {

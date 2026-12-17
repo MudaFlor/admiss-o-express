@@ -20,6 +20,15 @@ describe("importação de cadastros antigos", () => {
     expect(toIsoDate("05/01/2026")).toBe("2026-01-05");
     expect(toIsoDate("31/02/2026")).toBeNull();
   });
+  it("aceita oito algarismos e datas copiadas de outros aplicativos", () => {
+    expect(toIsoDate("01022026")).toBe("2026-02-01");
+    expect(toIsoDate("2026-2-1")).toBe("2026-02-01");
+    expect(toIsoDate("2026-02-01T00:00:00Z")).toBe("2026-02-01");
+    expect(toIsoDate(" 01.02.2026 ")).toBe("2026-02-01");
+    expect(toIsoDate("31022026")).toBeNull();
+    const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF\n01022026;Ana;52998224725");
+    expect(rows[0]?.value?.data_cadastro).toBe("2026-02-01");
+  });
   it("lê planilha colada de colaboradores e exige matrícula única", () => {
     const text = "Matrícula\tNome\tAdmissão\n10\tANA\t02/01/2026\n10\tBIA\t03/01/2026\n\tCAIO\t03/01/2026";
     const { rows } = parseRows("colaboradores", text);

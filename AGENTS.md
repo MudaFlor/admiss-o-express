@@ -1,4 +1,5 @@
 # Architecture rules
+- Date entry uses shared calendar-safe parsing and a text/calendar control through Input; display DD/MM/YYYY while preserving each caller's ISO or Brazilian value contract and native FormData validation.
 - Candidate CPF checks share candidate-cpf-month keys based on the registration date, with São Paulo creation-date fallback for legacy rows; the database expression index enforces the same scope under concurrent writes, and fail() translates exact constraint errors without exposing private data.
 - Candidate approval uses a shared active-holder ASO predicate in the UI and authenticated server action; checking before status changes prevents bypassing the attachment requirement.
 - ASO attachments use the authenticated HR upload path without revoking candidate access or advancing stages; append files and keep doctor roles and per-exam dates in their own OCR fields to avoid conflating medical evidence with identity data.
