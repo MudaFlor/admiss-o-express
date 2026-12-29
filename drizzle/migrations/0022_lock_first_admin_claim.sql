@@ -1,0 +1,2 @@
+REVOKE ALL ON FUNCTION public.claim_first_admin() FROM PUBLIC, anon, authenticated;
+COMMENT ON FUNCTION public.claim_first_admin() IS 'DEPRECATED: self-service admin bootstrap disabled; admin roles are granted only by an existing admin.';

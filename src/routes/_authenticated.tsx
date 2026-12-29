@@ -1,7 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { toast } from "sonner";
 import { ShieldAlert, Loader2 } from "lucide-react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -33,8 +31,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const navigate = useNavigate();
-  const { data, isLoading, refetch } = useRoles();
-  const [claiming, setClaiming] = useState(false);
+  const { data, isLoading } = useRoles();
 
   if (isLoading) {
     return (
@@ -54,29 +51,7 @@ function AuthenticatedLayout() {
             Sua conta foi criada, mas ainda não possui permissão para acessar o workspace.
             Um administrador precisa liberar seu acesso em Configurações › Equipe.
           </p>
-          <p className="text-xs text-muted-foreground">
-            É a primeira conta da empresa? Você pode assumir a administração agora — isso só
-            funciona enquanto nenhum administrador existir.
-          </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <Button
-              disabled={claiming}
-              onClick={async () => {
-                setClaiming(true);
-                const { data: ok, error } = await supabase.rpc("claim_first_admin");
-                setClaiming(false);
-                if (error) return toast.error("Não foi possível liberar o acesso agora.");
-                if (!ok) {
-                  return toast.error(
-                    "Já existe um administrador. Peça a liberação em Configurações › Equipe.",
-                  );
-                }
-                toast.success("Acesso de administrador liberado.");
-                await refetch();
-              }}
-            >
-              {claiming ? "Liberando..." : "Sou o administrador desta empresa"}
-            </Button>
             <Button variant="outline" onClick={() => navigate({ to: "/portal" })}>
               Sou candidato
             </Button>

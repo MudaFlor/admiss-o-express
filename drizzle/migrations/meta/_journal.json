@@ -155,6 +155,13 @@
       "when": 1797348470239,
       "tag": "0021_numerology_consultations_policy_perf",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798543645984,
+      "tag": "0022_lock_first_admin_claim",
+      "breakpoints": true
     }
   ]
 }
