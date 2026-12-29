@@ -28,3 +28,10 @@ export const REVIEWABLE_STATUSES = ["pendente", "em_analise"] as const;
 export function canReviewCandidate(status: string): boolean {
   return (REVIEWABLE_STATUSES as readonly string[]).includes(status);
 }
+
+export const REOPEN_ADMITTED_MESSAGE = "Este candidato já foi admitido e não pode ser reaberto. Abra o cadastro do colaborador.";
+
+/** Candidato admitido (pela situação ou por já ter gerado um colaborador) não volta para análise. */
+export function canReopenCandidate(status: string, hasEmployee: boolean): boolean {
+  return status !== "admitido" && !hasEmployee;
+}

@@ -9,7 +9,7 @@ import { logAudit } from "@/lib/audit.server";
 import { signedDocumentUrl } from "@/lib/security/storage.server";
 import { similarity, DUPLICATE_THRESHOLD, type DupProfile } from "@/lib/validation/duplicates";
 import { candidateRegistrationDateSchema, candidateRegistrationRangeSchema } from "@/lib/validation/candidate-registration-date";
-import { requireApprovalAso, REVIEWABLE_STATUSES, REVIEW_ALREADY_DONE_MESSAGE } from "@/lib/validation/candidate-approval";
+import { canReopenCandidate, REOPEN_ADMITTED_MESSAGE, requireApprovalAso, REVIEWABLE_STATUSES, REVIEW_ALREADY_DONE_MESSAGE } from "@/lib/validation/candidate-approval";
 
 export const listLgpdConsentsForCandidate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -383,6 +383,14 @@ export const reopenCandidate = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: isHr } = await supabase.rpc("is_hr", { _user_id: userId });
     if (!isHr) throw new Error("Apenas RH pode realizar esta ação.");
+    const [{ data: current, error: currentError }, { data: employee, error: employeeError }] = await Promise.all([
+      supabase.from("candidates").select("status").eq("id", data.id).maybeSingle(),
+      supabase.from("employees").select("id").eq("candidate_id", data.id).limit(1).maybeSingle(),
+    ]);
+    if (currentError) fail(currentError);
+    if (employeeError) fail(employeeError);
+    if (!current) throw new Error("Candidato não encontrado ou sem permissão.");
+    if (!canReopenCandidate(current.status, !!employee)) throw new Error(REOPEN_ADMITTED_MESSAGE);
     const { data: updated, error } = await supabase
       .from("candidates")
       .update({
@@ -392,9 +400,10 @@ export const reopenCandidate = createServerFn({ method: "POST" })
         reviewed_at: null,
       })
       .eq("id", data.id)
+      .neq("status", "admitido")
       .select("id");
     if (error) fail(error);
-    if (!updated?.length) throw new Error("Candidato não encontrado ou sem permissão.");
+    if (!updated?.length) throw new Error(REOPEN_ADMITTED_MESSAGE);
     await supabaseAdmin.from("notifications").insert({
       candidate_id: data.id,
       event: "candidate.reopened",

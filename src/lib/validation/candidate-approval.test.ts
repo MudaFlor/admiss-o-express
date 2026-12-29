@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReviewCandidate, hasApprovalAso, requireApprovalAso } from "./candidate-approval";
+import { canReopenCandidate, canReviewCandidate, hasApprovalAso, requireApprovalAso } from "./candidate-approval";
 
 const aso = { type: "aso", storage_path: "candidate/aso.pdf", deleted_at: null, dependent_id: null };
 
@@ -32,5 +32,15 @@ describe("decisão única sobre o candidato", () => {
     expect(canReviewCandidate("aprovado")).toBe(false);
     expect(canReviewCandidate("rejeitado")).toBe(false);
     expect(canReviewCandidate("admitido")).toBe(false);
+  });
+});
+
+describe("reabertura do candidato", () => {
+  it("permite reabrir quem foi rejeitado e não virou colaborador", () => {
+    expect(canReopenCandidate("rejeitado", false)).toBe(true);
+  });
+  it("impede reabrir candidato já admitido", () => {
+    expect(canReopenCandidate("admitido", false)).toBe(false);
+    expect(canReopenCandidate("rejeitado", true)).toBe(false);
   });
 });

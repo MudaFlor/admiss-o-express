@@ -169,6 +169,13 @@
       "when": 1798544189766,
       "tag": "0023_pin_hr_record_authorship_and_document_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798546568542,
+      "tag": "0024_pin_authorship_messages_profiles_candidates_and_employee_paths",
+      "breakpoints": true
     }
   ]
 }
