@@ -19,3 +19,12 @@ export function requireApprovalAso(documents: readonly ApprovalDocument[]): void
     throw new Error("Anexe o ASO pelo RH antes de aprovar o candidato.");
   }
 }
+
+export const REVIEW_ALREADY_DONE_MESSAGE = "Este candidato já foi avaliado. Reabra o cadastro antes de registrar outra decisão.";
+
+/** Situações em que o RH ainda pode aprovar ou rejeitar; depois disso, só reabrindo. */
+export const REVIEWABLE_STATUSES = ["pendente", "em_analise"] as const;
+
+export function canReviewCandidate(status: string): boolean {
+  return (REVIEWABLE_STATUSES as readonly string[]).includes(status);
+}

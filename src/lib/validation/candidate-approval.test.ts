@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasApprovalAso, requireApprovalAso } from "./candidate-approval";
+import { canReviewCandidate, hasApprovalAso, requireApprovalAso } from "./candidate-approval";
 
 const aso = { type: "aso", storage_path: "candidate/aso.pdf", deleted_at: null, dependent_id: null };
 
@@ -20,5 +20,17 @@ describe("aprovação vinculada ao ASO", () => {
   });
   it("não libera aprovação sem arquivo anexado", () => {
     expect(() => requireApprovalAso([{ ...aso, storage_path: " " }])).toThrow();
+  });
+});
+
+describe("decisão única sobre o candidato", () => {
+  it("permite aprovar ou rejeitar apenas quem ainda não foi avaliado", () => {
+    expect(canReviewCandidate("pendente")).toBe(true);
+    expect(canReviewCandidate("em_analise")).toBe(true);
+  });
+  it("bloqueia nova decisão para aprovado, rejeitado e admitido", () => {
+    expect(canReviewCandidate("aprovado")).toBe(false);
+    expect(canReviewCandidate("rejeitado")).toBe(false);
+    expect(canReviewCandidate("admitido")).toBe(false);
   });
 });

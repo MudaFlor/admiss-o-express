@@ -162,6 +162,13 @@
       "when": 1798543645984,
       "tag": "0022_lock_first_admin_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798544189766,
+      "tag": "0023_pin_hr_record_authorship_and_document_paths",
+      "breakpoints": true
     }
   ]
 }

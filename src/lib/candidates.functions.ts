@@ -9,14 +9,16 @@ import { logAudit } from "@/lib/audit.server";
 import { signedDocumentUrl } from "@/lib/security/storage.server";
 import { similarity, DUPLICATE_THRESHOLD, type DupProfile } from "@/lib/validation/duplicates";
 import { candidateRegistrationDateSchema, candidateRegistrationRangeSchema } from "@/lib/validation/candidate-registration-date";
-import { requireApprovalAso } from "@/lib/validation/candidate-approval";
+import { requireApprovalAso, REVIEWABLE_STATUSES, REVIEW_ALREADY_DONE_MESSAGE } from "@/lib/validation/candidate-approval";
 
 export const listLgpdConsentsForCandidate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ candidate_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    // RLS já limita ao RH que gerencia o candidato
+    // Registros de aceite são restritos ao RH, mesmo que a pessoa enxergue o próprio cadastro.
+    const { data: isHr } = await supabase.rpc("is_hr", { _user_id: context.userId });
+    if (!isHr) throw new Error("Acesso restrito ao RH.");
     const { error: chkErr, count } = await supabase
       .from("candidates").select("id", { count: "exact", head: true }).eq("id", data.candidate_id);
     if (chkErr) fail(chkErr);
@@ -330,9 +332,10 @@ export const approveCandidate = createServerFn({ method: "POST" })
       .from("candidates")
       .update({ status: "aprovado", reviewed_by: userId, reviewed_at: new Date().toISOString(), rejection_reason: null })
       .eq("id", data.id)
+      .in("status", [...REVIEWABLE_STATUSES])
       .select("id");
     if (error) fail(error);
-    if (!updated || updated.length === 0) throw new Error("Candidato não encontrado.");
+    if (!updated || updated.length === 0) throw new Error(REVIEW_ALREADY_DONE_MESSAGE);
     await supabaseAdmin.from("notifications").insert({
       candidate_id: data.id,
       event: "candidate.approved",
@@ -360,9 +363,10 @@ export const rejectCandidate = createServerFn({ method: "POST" })
         rejection_reason: data.reason,
       })
       .eq("id", data.id)
+      .in("status", [...REVIEWABLE_STATUSES])
       .select("id");
     if (error) fail(error);
-    if (!updated?.length) throw new Error("Candidato não encontrado ou sem permissão.");
+    if (!updated?.length) throw new Error(REVIEW_ALREADY_DONE_MESSAGE);
     await supabaseAdmin.from("notifications").insert({
       candidate_id: data.id,
       event: "candidate.rejected",

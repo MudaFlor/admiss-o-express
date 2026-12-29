@@ -236,6 +236,8 @@ function isoDate(v: unknown): string | null {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
+const ALREADY_ADMITTED_MESSAGE = "Este candidato já foi admitido. Abra o cadastro do colaborador existente.";
+
 export const createEmployee = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => createEmployeeSchema.parse(input))
@@ -244,6 +246,10 @@ export const createEmployee = createServerFn({ method: "POST" })
     // Cópia inicial (snapshot) dos dados do candidato aprovado; depois o cadastro é independente.
     let snap: Record<string, unknown> = {};
     if (data.candidate_id) {
+      const { data: admitted, error: admittedError } = await supabase
+        .from("employees").select("id").eq("candidate_id", data.candidate_id).limit(1);
+      if (admittedError) fail(admittedError);
+      if (admitted?.length) throw new Error(ALREADY_ADMITTED_MESSAGE);
       const { data: c, error: ce } = await supabase
         .from("candidates")
         .select("full_name, cpf, email, phone, position, sexo, estado_civil, form_data")
@@ -304,7 +310,9 @@ export const createEmployee = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error?.code === "23505") throw new Error(DUPLICATE_ID_MESSAGE);
+    if (error?.code === "23505") {
+      throw new Error(error.message.includes("employees_candidate_unique") ? ALREADY_ADMITTED_MESSAGE : DUPLICATE_ID_MESSAGE);
+    }
     if (error) fail(error);
     if (data.candidate_id) {
       await supabase.from("candidates").update({ stage: "admitido", status: "admitido", admitido: "Sim" }).eq("id", data.candidate_id);
