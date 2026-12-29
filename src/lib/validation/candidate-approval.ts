@@ -38,7 +38,7 @@ export function canReopenCandidate(status: string, hasEmployee: boolean): boolea
 
 export const ADMITTED_LOCKED_MESSAGE = "Este candidato já foi admitido; a situação e a etapa não podem mais ser alteradas. Abra o cadastro do colaborador.";
 
-/** Depois da admissão, etapa e situação do candidato ficam travadas. */
+/** Enquanto o colaborador existir, etapa e situação ficam travadas; excluir o colaborador devolve o candidato para Aprovado. */
 export function isAdmittedCandidate(status: string, hasEmployee: boolean): boolean {
   return !canReopenCandidate(status, hasEmployee);
 }

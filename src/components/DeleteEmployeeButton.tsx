@@ -23,7 +23,8 @@ export function DeleteEmployeeButton({ id, name, compact = false, onDeleted }: {
     try {
       await remove({ data: { id, confirmed: true } });
       qc.removeQueries({ queryKey: ["employee", id] });
-      for (const key of ["employees", "gestao", "dash-overview", "dash-stats", "disc"]) {
+      // O candidato de origem volta para Aprovado; suas telas precisam recarregar.
+      for (const key of ["employees", "gestao", "dash-overview", "dash-stats", "disc", "candidates", "candidate", "stage-history"]) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
       setOpen(false);

@@ -353,6 +353,7 @@ export const getEmployee = createServerFn({ method: "POST" })
     return { employee: e.data, history: h.data ?? [], documents: d.data ?? [] };
   });
 
+// O gatilho employees_restore_candidate_on_delete devolve o candidato de origem para Aprovado.
 export const deleteEmployee = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid(), confirmed: z.literal(true) }).parse(input))

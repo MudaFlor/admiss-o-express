@@ -183,6 +183,13 @@
       "when": 1798547053213,
       "tag": "0025_lock_admitted_candidate_and_trash_authorship",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798547448441,
+      "tag": "0026_restore_candidate_when_employee_deleted",
+      "breakpoints": true
     }
   ]
 }
