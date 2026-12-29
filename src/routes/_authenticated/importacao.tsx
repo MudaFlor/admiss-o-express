@@ -33,7 +33,7 @@ const fmt = (iso: string) => iso.split("-").reverse().join("/");
 function ImportPage() {
   const [kind, setKind] = useState<ImportKind>("colaboradores");
   const [text, setText] = useState("");
-  const [result, setResult] = useState<{ created: number; skipped: { line: number; reason: string }[] } | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof importLegacyRecords>> | null>(null);
   const run = useServerFn(importLegacyRecords);
   const qc = useQueryClient();
   const open = isLegacyImportOpen(currentRegistrationDate());
@@ -49,7 +49,7 @@ function ImportPage() {
     mutationFn: () => run({ data: { kind, text } }),
     onSuccess: (r) => {
       setResult(r);
-      toast.success(`${r.created} cadastro(s) incluído(s).`);
+      toast.success(`${r.created} cadastro(s) incluído(s), ${r.completed.length} completado(s).`);
       qc.invalidateQueries();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Falha na importação"),
@@ -80,7 +80,7 @@ function ImportPage() {
       <div>
         <h1 className="text-2xl font-semibold">Importar dados antigos</h1>
         <p className="text-sm text-muted-foreground">
-          Recurso temporário, disponível até {fmt(LEGACY_IMPORT_UNTIL)}. Copie as linhas da sua planilha (com o cabeçalho) e cole abaixo, ou envie um arquivo CSV.
+          Recurso temporário, disponível até {fmt(LEGACY_IMPORT_UNTIL)}. Copie as linhas da sua planilha (com o cabeçalho) e cole abaixo, ou envie um arquivo CSV. Quem já está cadastrado recebe apenas os campos que estão em branco.
         </p>
       </div>
       <Card>
@@ -133,15 +133,24 @@ function ImportPage() {
               disabled={!ok || mut.isPending || (preview?.rows.length ?? 0) > LEGACY_IMPORT_MAX_ROWS}
               onClick={() => mut.mutate()}
             >
-              {mut.isPending ? "Importando…" : `Importar ${ok} cadastro(s)`}
+              {mut.isPending ? "Importando…" : `Importar ou completar ${ok} cadastro(s)`}
             </Button>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <ShieldCheck className="h-4 w-4" />Somente RH · cadastros existentes nunca são alterados · registrado na auditoria
+              <ShieldCheck className="h-4 w-4" />Somente RH · dados já preenchidos nunca são alterados; só campos em branco são completados · registrado na auditoria
             </span>
           </div>
           {result && (
             <div className="rounded border p-3 text-sm">
-              <p><strong>{result.created}</strong> incluído(s), <strong>{result.skipped.length}</strong> ignorado(s).</p>
+              <p><strong>{result.created}</strong> incluído(s), <strong>{result.completed.length}</strong> completado(s), <strong>{result.skipped.length}</strong> ignorado(s).</p>
+              {result.completed.length > 0 && (
+                <ul aria-label="Cadastros completados" className="mt-2 max-h-40 overflow-auto text-xs">
+                  {result.completed.map((c) => (
+                    <li key={c.line}>
+                      Linha {c.line}: completado ({c.fields.join(", ")}) · identificado {c.by === "matricula" ? "pela matrícula" : c.by === "nome" ? "pelo nome" : "pelo CPF no mês de inclusão"}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {result.skipped.length > 0 && (
                 <ul className="mt-2 max-h-40 overflow-auto text-xs text-muted-foreground">
                   {result.skipped.map((s) => <li key={s.line}>Linha {s.line}: {s.reason}</li>)}

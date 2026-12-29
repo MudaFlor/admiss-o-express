@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isLegacyImportOpen, parseRows, toIsoDate } from "@/lib/import/legacy-import";
+import {
+  candidateCompletion, employeeCompletion, isLegacyImportOpen, matchLegacyEmployee, parseRows, toIsoDate,
+  type EmployeeRow, type SavedEmployee,
+} from "@/lib/import/legacy-import";
 import { readAllRows } from "@/lib/import/read-all-rows";
 
 describe("importação de cadastros antigos", () => {
@@ -55,5 +58,63 @@ describe("importação de cadastros antigos", () => {
     expect(new Set((data ?? []).map((row) => row.cpf)).has("52998224725")).toBe(true);
     expect(new Set((data ?? []).map((row) => row.matricula_esocial)).has("MAT-1001")).toBe(true);
     expect(ranges).toEqual([[0, 499], [500, 999], [1000, 1499]]);
+  });
+});
+
+describe("completar cadastros existentes pela importação", () => {
+  const saved = (over: Partial<SavedEmployee> = {}): SavedEmployee => ({
+    id: "e1", matricula_esocial: "10", full_name: "José da Silva", cpf: null, admission_date: "2026-01-02",
+    position: "Auxiliar", department: null, termination_date: null, termination_reason: null, ...over,
+  });
+  const row = (over: Partial<EmployeeRow> = {}): EmployeeRow => ({
+    matricula: "10", full_name: "JOSE DA SILVA", cpf: "52998224725", admission_date: "2026-01-02",
+    position: "Gerente", department: "Loja", termination_date: null, termination_reason: null, ...over,
+  });
+
+  it("mantém o dado do sistema e importa só os campos em branco", () => {
+    const { patch, labels } = employeeCompletion(row(), saved());
+    expect(patch).toEqual({ cpf: "52998224725", department: "Loja" });
+    expect(labels).toEqual(["CPF", "Departamento"]);
+  });
+  it("não altera nada quando o cadastro já está completo", () => {
+    const full = saved({ cpf: "52998224725", department: "RH" });
+    expect(employeeCompletion(row(), full).labels).toEqual([]);
+  });
+  it("identifica o colaborador primeiro pela matrícula", () => {
+    const other = saved({ id: "e2", matricula_esocial: "99", full_name: "JOSE DA SILVA" });
+    const match = matchLegacyEmployee(row(), [other, saved()]);
+    expect(match).toMatchObject({ kind: "completar", by: "matricula", employee: { id: "e1" } });
+  });
+  it("identifica pelo nome quando a matrícula não é encontrada", () => {
+    const match = matchLegacyEmployee(row({ matricula: "77" }), [saved()]);
+    expect(match).toMatchObject({ kind: "completar", by: "nome", employee: { id: "e1" } });
+  });
+  it("inclui como novo quando nem matrícula nem nome existem", () => {
+    expect(matchLegacyEmployee(row({ matricula: "77", full_name: "Bia" }), [saved()])).toEqual({ kind: "novo" });
+  });
+  it("não completa quando a matrícula pertence a outro nome ou outro CPF", () => {
+    expect(matchLegacyEmployee(row({ full_name: "Bia" }), [saved()]).kind).toBe("ignorar");
+    expect(matchLegacyEmployee(row(), [saved({ cpf: "11144477735" })]).kind).toBe("ignorar");
+  });
+  it("não completa pelo nome quando há homônimos ou outra admissão", () => {
+    const twin = saved({ id: "e2", matricula_esocial: "11" });
+    expect(matchLegacyEmployee(row({ matricula: "77" }), [saved(), twin]).kind).toBe("ignorar");
+    expect(matchLegacyEmployee(row({ matricula: "77", admission_date: "2025-05-05" }), [saved()]).kind).toBe("ignorar");
+  });
+  it("trata mesmo nome com CPF diferente como outra pessoa", () => {
+    expect(matchLegacyEmployee(row({ matricula: "77" }), [saved({ cpf: "11144477735" })])).toEqual({ kind: "novo" });
+  });
+  it("completa o desligamento em branco sem aceitar data anterior à admissão", () => {
+    const ok = employeeCompletion(row({ termination_date: "2026-03-01", termination_reason: "acordo" }), saved());
+    expect(ok.patch).toMatchObject({ termination_date: "2026-03-01", termination_reason: "acordo" });
+    const bad = employeeCompletion(row({ termination_date: "2025-12-01", termination_reason: "acordo" }), saved());
+    expect(bad.patch.termination_date).toBeUndefined();
+    expect(bad.patch.termination_reason).toBeUndefined();
+  });
+  it("completa só os campos em branco do candidato", () => {
+    const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF;E-mail;Telefone;Cargo\n01/12/2026;Ana;52998224725;ana@x.com;11999990000;Caixa");
+    const { patch, labels } = candidateCompletion(rows[0]!.value!, { id: "c1", email: "antigo@x.com", phone: null, position: " ", cidade: null, departamento: null });
+    expect(patch).toEqual({ phone: "11999990000", position: "Caixa" });
+    expect(labels).toEqual(["Telefone", "Cargo"]);
   });
 });

@@ -160,3 +160,96 @@ export function parseRows(kind: ImportKind, text: string) {
   });
   return { rows, missing };
 }
+
+/* ---------- Completar cadastros existentes: só campos em branco, nunca sobrescreve ---------- */
+
+export const isBlankField = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
+
+/** Nome comparável: sem acentos, maiúsculo e com espaços simples. */
+export const normalizePersonName = (v: string | null | undefined) =>
+  (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+
+const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+const sameMatricula = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+export type SavedEmployee = {
+  id: string; matricula_esocial: string | null; full_name: string; cpf: string | null; admission_date: string | null;
+  position: string | null; department: string | null; termination_date: string | null; termination_reason: string | null;
+};
+export type EmployeeMatch =
+  | { kind: "novo" }
+  | { kind: "completar"; employee: SavedEmployee; by: "matricula" | "nome" }
+  | { kind: "ignorar"; reason: string };
+
+/** Identifica o colaborador da planilha no cadastro: primeiro pela matrícula (ID), depois pelo nome. */
+export function matchLegacyEmployee(row: EmployeeRow, saved: SavedEmployee[]): EmployeeMatch {
+  const cpfConflict = (e: SavedEmployee) => !!row.cpf && !!digits(e.cpf) && digits(e.cpf) !== row.cpf;
+  const name = normalizePersonName(row.full_name);
+
+  const byId = saved.find((e) => !isBlankField(e.matricula_esocial) && sameMatricula(e.matricula_esocial, row.matricula));
+  if (byId) {
+    if (cpfConflict(byId)) return { kind: "ignorar", reason: "Matrícula já cadastrada com outro CPF; confira antes de completar" };
+    const sameCpf = !!row.cpf && digits(byId.cpf) === row.cpf;
+    if (normalizePersonName(byId.full_name) !== name && !sameCpf)
+      return { kind: "ignorar", reason: "Matrícula já cadastrada com outro nome; confira antes de completar" };
+    return { kind: "completar", employee: byId, by: "matricula" };
+  }
+
+  const byName = saved.filter((e) => normalizePersonName(e.full_name) === name && !cpfConflict(e));
+  if (byName.length === 0) return { kind: "novo" };
+  if (byName.length > 1) return { kind: "ignorar", reason: "Mais de um colaborador com este nome; confira a matrícula" };
+  const found = byName[0]!;
+  if (isBlankField(found.matricula_esocial) || found.admission_date === row.admission_date)
+    return { kind: "completar", employee: found, by: "nome" };
+  return { kind: "ignorar", reason: "Nome já cadastrado com outra matrícula e outra data de admissão; confira manualmente" };
+}
+
+export type EmployeePatch = {
+  matricula_esocial?: string; cpf?: string; position?: string; department?: string;
+  termination_date?: string; termination_reason?: string;
+};
+
+/** Campos da planilha que preenchem lacunas do colaborador; o que já tem dado no sistema fica como está. */
+export function employeeCompletion(row: EmployeeRow, saved: SavedEmployee): { patch: EmployeePatch; labels: string[] } {
+  const patch: EmployeePatch = {};
+  const labels: string[] = [];
+  const fill = (key: keyof EmployeePatch, label: string, current: unknown, incoming: string | null) => {
+    if (!isBlankField(current) || isBlankField(incoming)) return;
+    patch[key] = incoming!;
+    labels.push(label);
+  };
+  fill("matricula_esocial", "Matrícula", saved.matricula_esocial, row.matricula);
+  fill("cpf", "CPF", saved.cpf, row.cpf);
+  fill("position", "Cargo", saved.position, row.position);
+  fill("department", "Departamento", saved.department, row.department);
+  const admission = saved.admission_date ?? row.admission_date;
+  if (!row.termination_date || row.termination_date >= admission)
+    fill("termination_date", "Data de desligamento", saved.termination_date, row.termination_date);
+  // Motivo só entra quando o colaborador está (ou ficará) desligado.
+  if (!isBlankField(saved.termination_date) || patch.termination_date)
+    fill("termination_reason", "Motivo do desligamento", saved.termination_reason, row.termination_reason);
+  return { patch, labels };
+}
+
+export type SavedCandidate = {
+  id: string; email: string | null; phone: string | null; position: string | null;
+  cidade: string | null; departamento: string | null;
+};
+export type CandidatePatch = { email?: string; phone?: string; position?: string; cidade?: string; departamento?: string };
+
+/** Campos da planilha que preenchem lacunas do candidato já cadastrado (mesmo CPF e mês de inclusão). */
+export function candidateCompletion(row: CandidateRow, saved: SavedCandidate): { patch: CandidatePatch; labels: string[] } {
+  const patch: CandidatePatch = {};
+  const labels: string[] = [];
+  const fields: [keyof CandidatePatch, string][] = [
+    ["email", "E-mail"], ["phone", "Telefone"], ["position", "Cargo"], ["cidade", "Cidade"], ["departamento", "Departamento"],
+  ];
+  for (const [key, label] of fields) {
+    const incoming = row[key];
+    if (!isBlankField(saved[key]) || isBlankField(incoming)) continue;
+    patch[key] = incoming!;
+    labels.push(label);
+  }
+  return { patch, labels };
+}
