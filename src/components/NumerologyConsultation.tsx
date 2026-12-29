@@ -107,7 +107,7 @@ export function NumerologyConsultation({ people, prefill }: { people: Consultati
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="consulta-numerologica" className="flex items-center gap-2 font-display text-xl font-semibold"><Target className="h-5 w-5 text-primary" /> Consulta aprofundada</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Escolha a pessoa: a data de nascimento vem automaticamente do cadastro. Se quiser, informe o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>
+          {expanded && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Escolha a pessoa: a data de nascimento vem automaticamente do cadastro. Se quiser, informe o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>}
         </div>
         <Button type="button" variant="outline" size="sm" className="shrink-0" aria-expanded={expanded} aria-controls="consulta-numerologica-conteudo" onClick={() => setExpanded((value) => !value)}>
           {expanded ? "Recolher" : "Expandir"}<ChevronDown className={`ml-1 h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
