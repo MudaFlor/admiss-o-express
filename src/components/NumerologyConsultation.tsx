@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, Copy, ExternalLink, History, ListChecks, Loader2, Sparkles, Target, ThumbsUp } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronDown, Copy, ExternalLink, History, ListChecks, Loader2, Sparkles, Target, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ export function NumerologyConsultation({ people, prefill }: { people: Consultati
   const sectionRef = useRef<HTMLElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
+  const [expanded, setExpanded] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [momento, setMomento] = useState<Momento | null>(null);
@@ -50,6 +51,7 @@ export function NumerologyConsultation({ people, prefill }: { people: Consultati
   useEffect(() => {
     if (!prefill) return;
     setSelectedKey(prefill.key);
+    setExpanded(true);
     setSearch("");
     setDateError(null);
     sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -102,11 +104,17 @@ export function NumerologyConsultation({ people, prefill }: { people: Consultati
 
   return (
     <section ref={sectionRef} aria-labelledby="consulta-numerologica" className="scroll-mt-4 space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <div>
-        <h2 id="consulta-numerologica" className="flex items-center gap-2 font-display text-xl font-semibold"><Target className="h-5 w-5 text-primary" /> Consulta aprofundada</h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Escolha a pessoa: a data de nascimento vem automaticamente do cadastro. Se quiser, informe o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="consulta-numerologica" className="flex items-center gap-2 font-display text-xl font-semibold"><Target className="h-5 w-5 text-primary" /> Consulta aprofundada</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Escolha a pessoa: a data de nascimento vem automaticamente do cadastro. Se quiser, informe o contexto profissional. O cálculo é feito pelo sistema; a IA recebe apenas os números e o contexto, nunca o nome ou a data.</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="shrink-0" aria-expanded={expanded} aria-controls="consulta-numerologica-conteudo" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? "Recolher" : "Expandir"}<ChevronDown className={`ml-1 h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </Button>
       </div>
 
+      <div id="consulta-numerologica-conteudo" hidden={!expanded} className="space-y-4">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {!person ? <div className="space-y-1.5">
           <Label htmlFor="consulta-pessoa">Pessoa <span className="text-destructive">*</span></Label>
@@ -195,6 +203,7 @@ export function NumerologyConsultation({ people, prefill }: { people: Consultati
           </li>)}
         </ul>
       </div>}
+      </div>
     </section>
   );
 }
