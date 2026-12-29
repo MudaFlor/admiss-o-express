@@ -1,3 +1,4 @@
+import { ADMITTED_LOCKED_MESSAGE } from "@/lib/validation/candidate-approval";
 // Solicitação de correção ao candidato (RH) + geração da mensagem de aviso via WhatsApp.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -32,6 +33,8 @@ export const requestCandidateCorrection = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) fail(error);
     if (!cand) throw new Error("Candidato não encontrado");
+    const { isCandidateAdmitted } = await import("@/lib/workflow/stage.server");
+    if (await isCandidateAdmitted(cand.id)) throw new Error(ADMITTED_LOCKED_MESSAGE);
 
     const { error: insErr } = await context.supabase.from("correction_requests").insert({
       candidate_id: cand.id,

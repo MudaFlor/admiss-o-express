@@ -1,3 +1,4 @@
+import { ADMITTED_LOCKED_MESSAGE, isAdmittedCandidate } from "@/lib/validation/candidate-approval";
 // Server functions autenticadas para RH gerenciarem workflow de admissão.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -24,9 +25,13 @@ export const changeCandidateStage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: isHr } = await context.supabase.rpc("is_hr", { _user_id: context.userId });
     if (!isHr) throw new Error("Apenas RH pode alterar a etapa do candidato.");
-    const { data: visible } = await context.supabase
-      .from("candidates").select("id").eq("id", data.candidate_id).maybeSingle();
+    const [{ data: visible }, { data: employee, error: employeeError }] = await Promise.all([
+      context.supabase.from("candidates").select("id, status").eq("id", data.candidate_id).maybeSingle(),
+      context.supabase.from("employees").select("id").eq("candidate_id", data.candidate_id).limit(1).maybeSingle(),
+    ]);
+    if (employeeError) fail(employeeError);
     if (!visible) throw new Error("Candidato não encontrado ou sem permissão.");
+    if (isAdmittedCandidate(visible.status, !!employee)) throw new Error(ADMITTED_LOCKED_MESSAGE);
     const { setStage } = await import("@/lib/workflow/stage.server");
     await setStage(data.candidate_id, data.stage, {
       actor_user_id: context.userId,

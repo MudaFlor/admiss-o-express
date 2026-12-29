@@ -176,6 +176,13 @@
       "when": 1798546568542,
       "tag": "0024_pin_authorship_messages_profiles_candidates_and_employee_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798547053213,
+      "tag": "0025_lock_admitted_candidate_and_trash_authorship",
+      "breakpoints": true
     }
   ]
 }

@@ -35,3 +35,10 @@ export const REOPEN_ADMITTED_MESSAGE = "Este candidato já foi admitido e não p
 export function canReopenCandidate(status: string, hasEmployee: boolean): boolean {
   return status !== "admitido" && !hasEmployee;
 }
+
+export const ADMITTED_LOCKED_MESSAGE = "Este candidato já foi admitido; a situação e a etapa não podem mais ser alteradas. Abra o cadastro do colaborador.";
+
+/** Depois da admissão, etapa e situação do candidato ficam travadas. */
+export function isAdmittedCandidate(status: string, hasEmployee: boolean): boolean {
+  return !canReopenCandidate(status, hasEmployee);
+}

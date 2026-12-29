@@ -6,6 +6,7 @@ import { advanceStage } from "@/lib/workflow/stage.server";
 import { requiredDocumentsFor, missingDocs } from "@/lib/requirements/requirements.server";
 import { candidateContactSchema, reviewedDocumentsSchema, reviewedOcrData, requiresCtps } from "@/lib/validation/candidate-submission";
 import { crossCheckCandidate, extractDeclaredFromFormData, blockingIssues } from "@/lib/validation/cross-check";
+import { ADMITTED_LOCKED_MESSAGE, isAdmittedCandidate } from "@/lib/validation/candidate-approval";
 import { resolveCandidateSex } from "@/lib/admission/candidate-sex";
 
 type DocType = Database["public"]["Enums"]["document_type"];
@@ -22,6 +23,10 @@ export async function finalizeApplication(
   data: { form_data: Record<string, unknown>; sexo?: "feminino" | "masculino" | null; cor_raca?: string; estado_civil?: string },
   note: string,
 ) {
+    const { data: employee, error: employeeError } = await supabaseAdmin
+      .from("employees").select("id").eq("candidate_id", candidate.id).limit(1).maybeSingle();
+    if (employeeError) fail(employeeError);
+    if (isAdmittedCandidate(candidate.status, !!employee)) throw new Error(ADMITTED_LOCKED_MESSAGE);
     const contact = candidateContactSchema.parse({ email: data.form_data.email, cor_raca: data.cor_raca ?? data.form_data.cor_raca });
     const reviewed = reviewedDocumentsSchema.parse(data.form_data.documentos_revisados ?? {});
 
@@ -92,7 +97,8 @@ export async function finalizeApplication(
         cor_raca: contact.cor_raca,
         estado_civil: data.estado_civil ?? candidate.estado_civil ?? null,
       })
-      .eq("id", candidate.id);
+      .eq("id", candidate.id)
+      .neq("status", "admitido");
     if (error) fail(error);
 
     await supabaseAdmin.from("notifications").insert({

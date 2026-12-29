@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReopenCandidate, canReviewCandidate, hasApprovalAso, requireApprovalAso } from "./candidate-approval";
+import { canReopenCandidate, canReviewCandidate, isAdmittedCandidate, hasApprovalAso, requireApprovalAso } from "./candidate-approval";
 
 const aso = { type: "aso", storage_path: "candidate/aso.pdf", deleted_at: null, dependent_id: null };
 
@@ -42,5 +42,16 @@ describe("reabertura do candidato", () => {
   it("impede reabrir candidato já admitido", () => {
     expect(canReopenCandidate("admitido", false)).toBe(false);
     expect(canReopenCandidate("rejeitado", true)).toBe(false);
+  });
+});
+
+describe("candidato admitido fica travado", () => {
+  it("trava etapa e situação de quem foi admitido ou já virou colaborador", () => {
+    expect(isAdmittedCandidate("admitido", false)).toBe(true);
+    expect(isAdmittedCandidate("aprovado", true)).toBe(true);
+  });
+  it("não trava candidatos ainda em processo", () => {
+    expect(isAdmittedCandidate("em_analise", false)).toBe(false);
+    expect(isAdmittedCandidate("aprovado", false)).toBe(false);
   });
 });

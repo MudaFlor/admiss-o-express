@@ -1,5 +1,6 @@
 // Workflow de admissão em 11 estágios. Server helpers.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ADMITTED_LOCKED_MESSAGE, isAdmittedCandidate } from "@/lib/validation/candidate-approval";
 import type { Database } from "@/integrations/supabase/types";
 
 export type CandidateStage = Database["public"]["Enums"]["candidate_stage"];
@@ -53,17 +54,29 @@ export async function advanceStage(
   await writeStage(candidateId, current, next, opts);
 }
 
-/** Movimenta explicitamente (RH), permitindo voltar/avançar. */
+/** Admitido pela situação ou por já ter gerado um colaborador: etapa e situação ficam travadas. */
+export async function isCandidateAdmitted(candidateId: string): Promise<boolean> {
+  const [{ data: cand }, { data: employee }] = await Promise.all([
+    supabaseAdmin.from("candidates").select("status").eq("id", candidateId).maybeSingle(),
+    supabaseAdmin.from("employees").select("id").eq("candidate_id", candidateId).limit(1).maybeSingle(),
+  ]);
+  return !!cand && isAdmittedCandidate(cand.status, !!employee);
+}
+
+/** Movimenta explicitamente (RH), permitindo voltar/avançar; nunca depois da admissão. */
 export async function setStage(
   candidateId: string,
   next: CandidateStage,
   opts: { actor_user_id?: string | null; note?: string | null } = {},
 ): Promise<void> {
-  const { data: cand } = await supabaseAdmin
-    .from("candidates").select("stage").eq("id", candidateId).maybeSingle();
+  const [{ data: cand }, admitted] = await Promise.all([
+    supabaseAdmin.from("candidates").select("stage").eq("id", candidateId).maybeSingle(),
+    isCandidateAdmitted(candidateId),
+  ]);
   if (!cand) return;
   const current = cand.stage as CandidateStage;
   if (current === next) return;
+  if (admitted && next !== "admitido") throw new Error(ADMITTED_LOCKED_MESSAGE);
   await writeStage(candidateId, current, next, opts);
 }
 
