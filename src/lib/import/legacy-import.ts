@@ -1,5 +1,5 @@
 /** Importação temporária de cadastros antigos: parser de planilha colada/CSV e validação pura. */
-import { isValidCpf } from "@/lib/cpf";
+import { formatPhone, formatPis, isValidCpf } from "@/lib/cpf";
 import { candidateCpfMonthKey } from "@/lib/validation/candidate-cpf-month";
 import { dateEntryToIso } from "@/lib/date-entry";
 
@@ -36,12 +36,47 @@ const HEADERS: Record<ImportKind, Record<string, string[]>> = {
     department: ["departamento", "setor"],
     termination_date: ["desligamento", "datadesligamento", "datadedesligamento"],
     termination_reason: ["motivo", "motivodesligamento", "motivododesligamento"],
+    rg: ["rg", "identidade"],
+    birth_date: ["nascimento", "datanascimento", "datadenascimento", "dtnascimento"],
+    sexo: ["sexo", "genero"],
+    estado_civil: ["estadocivil"],
+    email: ["email"],
+    phone: ["telefone", "celular", "whatsapp", "fone"],
+    address: ["endereco", "enderecocompleto"],
+    contract_type: ["tipodecontrato", "tipocontrato", "contrato"],
+    work_schedule: ["jornada", "jornadadetrabalho", "horario"],
+    salary: ["salario", "salariors", "remuneracao"],
+    pis: ["pis", "pispasep", "nit"],
+    ctps: ["ctps", "carteiradetrabalho"],
+    bank_info: ["dadosbancarios", "banco"],
+    notes: ["observacoes", "observacoesdodp", "observacao", "obs"],
+    nome_mae: ["nomedamae", "nomemae", "mae"],
+    nome_pai: ["nomedopai", "nomepai", "pai"],
+    local_nascimento: ["naturalidade", "localdenascimento", "localnascimento"],
+    rg_emissao: ["emissaodorg", "rgemissao", "dataemissaorg", "datadeemissaodorg"],
   },
 };
 
+/** Campos de texto livre do colaborador aceitos pela planilha, na ordem da ficha. */
+export const EMPLOYEE_TEXT_FIELDS = [
+  ["rg", "RG"], ["estado_civil", "Estado civil"], ["address", "Endereço"], ["contract_type", "Tipo de contrato"],
+  ["work_schedule", "Jornada"], ["ctps", "CTPS"], ["bank_info", "Dados bancários"], ["notes", "Observações do DP"],
+] as const;
+/** Dados complementares da ficha, guardados à parte do cadastro principal. */
+export const EMPLOYEE_PROFILE_FIELDS = [
+  ["nome_mae", "Nome da mãe"], ["nome_pai", "Nome do pai"], ["local_nascimento", "Naturalidade"], ["rg_emissao", "Emissão do RG"],
+] as const;
+export type EmployeeTextKey = (typeof EMPLOYEE_TEXT_FIELDS)[number][0];
+export type EmployeeProfileKey = (typeof EMPLOYEE_PROFILE_FIELDS)[number][0];
+const MAX_TEXT = 2000;
+
 export const TEMPLATE_COLUMNS: Record<ImportKind, string[]> = {
   candidatos: ["Data de inclusão", "Nome", "CPF", "E-mail", "Telefone", "Cargo", "Cidade", "Departamento", "Status"],
-  colaboradores: ["Matrícula", "Nome", "CPF", "Admissão", "Cargo", "Departamento", "Data desligamento", "Motivo desligamento"],
+  colaboradores: [
+    "Matrícula", "Nome", "CPF", "Admissão", "Cargo", "Departamento", "Data desligamento", "Motivo desligamento",
+    "RG", "Data de nascimento", "Sexo", "Estado civil", "E-mail", "Telefone", "Endereço", "Tipo de contrato", "Jornada",
+    "Salário", "PIS", "CTPS", "Dados bancários", "Observações", "Nome da mãe", "Nome do pai", "Naturalidade", "Emissão do RG",
+  ],
 };
 
 /** Divide texto colado do Excel (tab) ou CSV (; ou ,), respeitando aspas. */
@@ -79,7 +114,24 @@ const STATUS: Record<string, "pendente" | "em_analise" | "aprovado" | "rejeitado
 const REASONS: Record<string, string> = {
   pedidodedemissao: "pedido_demissao", pedidodemissao: "pedido_demissao", semjustacausa: "sem_justa_causa",
   justacausa: "justa_causa", fimdeexperiencia: "fim_experiencia", fimexperiencia: "fim_experiencia", acordo: "acordo",
+  terminodeexperiencia: "fim_experiencia", demissaosemjustacausa: "sem_justa_causa", demissaocomjustacausa: "justa_causa",
+  acordoentreaspartes: "acordo",
+  rescisaoantecipadaempregado: "rescisao_antecipada_empregado", rescisaoantecipadaempregador: "rescisao_antecipada_empregador",
 };
+const SEX: Record<string, "Masculino" | "Feminino"> = {
+  m: "Masculino", masc: "Masculino", masculino: "Masculino", homem: "Masculino",
+  f: "Feminino", fem: "Feminino", feminino: "Feminino", mulher: "Feminino",
+};
+
+/** Salário em reais: aceita "R$ 1.234,56", "1234,56", "1234.56" e "1.500"; null quando não é um valor válido. */
+export function parseSalary(v: string): number | null {
+  let s = v.replace(/r\$/i, "").replace(/\s/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n < 10_000_000 ? Math.round(n * 100) / 100 : null;
+}
 
 export type CandidateRow = {
   data_cadastro: string; full_name: string; cpf: string | null; email: string | null; phone: string | null;
@@ -89,6 +141,11 @@ export type CandidateRow = {
 export type EmployeeRow = {
   matricula: string; full_name: string; cpf: string | null; admission_date: string; position: string | null;
   department: string | null; termination_date: string | null; termination_reason: string | null;
+} & EmployeeExtra;
+/** Demais campos da ficha; todos opcionais na planilha. */
+export type EmployeeExtra = Partial<Record<EmployeeTextKey, string | null>> & {
+  birth_date?: string | null; sexo?: string | null; email?: string | null; phone?: string | null; pis?: string | null;
+  salary?: number | null; profile?: Partial<Record<EmployeeProfileKey, string>>;
 };
 export type ParsedRow<T> = { line: number; value: T | null; errors: string[] };
 
@@ -152,9 +209,38 @@ export function parseRows(kind: ImportKind, text: string) {
     const reasonRaw = get(cells, "termination_reason");
     const reason = reasonRaw ? REASONS[strip(reasonRaw)] ?? null : null;
     if (reasonRaw && !reason) errors.push("Motivo de desligamento desconhecido");
+    const birthRaw = get(cells, "birth_date");
+    const birth = birthRaw ? toIsoDate(birthRaw) : null;
+    if (birthRaw && !birth) errors.push("Data de nascimento inválida");
+    if (birth && adm && birth >= adm) errors.push("Nascimento deve ser anterior à admissão");
+    const sexRaw = get(cells, "sexo");
+    const sexo = sexRaw ? SEX[strip(sexRaw)] ?? null : null;
+    if (sexRaw && !sexo) errors.push("Sexo deve ser Masculino ou Feminino");
+    const email = get(cells, "email") || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("E-mail inválido");
+    const pisRaw = get(cells, "pis").replace(/\D/g, "");
+    if (pisRaw.length > 11) errors.push("PIS deve ter 11 algarismos");
+    const pis = pisRaw && pisRaw.length <= 11 ? formatPis(pisRaw.padStart(11, "0")) : null;
+    const salaryRaw = get(cells, "salary");
+    const salary = salaryRaw ? parseSalary(salaryRaw) : null;
+    if (salaryRaw && salary === null) errors.push("Salário inválido");
+    const phoneRaw = get(cells, "phone");
+    const text: Partial<Record<EmployeeTextKey, string | null>> = {};
+    for (const [key, label] of EMPLOYEE_TEXT_FIELDS) {
+      const v = get(cells, key);
+      if (v.length > MAX_TEXT) errors.push(`${label} muito longo`);
+      text[key] = v || null;
+    }
+    const profile: Partial<Record<EmployeeProfileKey, string>> = {};
+    for (const [key, label] of EMPLOYEE_PROFILE_FIELDS) {
+      const v = get(cells, key);
+      if (v.length > MAX_TEXT) errors.push(`${label} muito longo`);
+      if (v) profile[key] = v;
+    }
     const value: EmployeeRow | null = errors.length ? null : {
       matricula, full_name: name, cpf, admission_date: adm!, position: get(cells, "position") || null,
       department: get(cells, "department") || null, termination_date: term, termination_reason: reason,
+      ...text, birth_date: birth, sexo, email, phone: phoneRaw ? formatPhone(phoneRaw) : null, pis, salary, profile,
     };
     return { line, value, errors };
   });
@@ -176,6 +262,9 @@ const sameMatricula = (a: string | null | undefined, b: string | null | undefine
 export type SavedEmployee = {
   id: string; matricula_esocial: string | null; full_name: string; cpf: string | null; admission_date: string | null;
   position: string | null; department: string | null; termination_date: string | null; termination_reason: string | null;
+} & Partial<Record<EmployeeTextKey, string | null>> & {
+  birth_date?: string | null; sexo?: string | null; email?: string | null; phone?: string | null; pis?: string | null;
+  salary?: number | null; profile_data?: unknown;
 };
 export type EmployeeMatch =
   | { kind: "novo" }
@@ -208,13 +297,16 @@ export function matchLegacyEmployee(row: EmployeeRow, saved: SavedEmployee[]): E
 export type EmployeePatch = {
   matricula_esocial?: string; cpf?: string; position?: string; department?: string;
   termination_date?: string; termination_reason?: string;
-};
+  birth_date?: string; sexo?: string; email?: string; phone?: string; pis?: string;
+  salary?: number; profile_data?: Record<string, unknown>;
+} & Partial<Record<EmployeeTextKey, string>>;
+type EmployeePatchTextKey = Exclude<keyof EmployeePatch, "salary" | "profile_data">;
 
 /** Campos da planilha que preenchem lacunas do colaborador; o que já tem dado no sistema fica como está. */
 export function employeeCompletion(row: EmployeeRow, saved: SavedEmployee): { patch: EmployeePatch; labels: string[] } {
   const patch: EmployeePatch = {};
   const labels: string[] = [];
-  const fill = (key: keyof EmployeePatch, label: string, current: unknown, incoming: string | null) => {
+  const fill = (key: EmployeePatchTextKey, label: string, current: unknown, incoming: string | null) => {
     if (!isBlankField(current) || isBlankField(incoming)) return;
     patch[key] = incoming!;
     labels.push(label);
@@ -229,6 +321,24 @@ export function employeeCompletion(row: EmployeeRow, saved: SavedEmployee): { pa
   // Motivo só entra quando o colaborador está (ou ficará) desligado.
   if (!isBlankField(saved.termination_date) || patch.termination_date)
     fill("termination_reason", "Motivo do desligamento", saved.termination_reason, row.termination_reason);
+  // Nascimento só entra se for anterior à admissão que já está no sistema.
+  if (!row.birth_date || row.birth_date < admission) fill("birth_date", "Data de nascimento", saved.birth_date, row.birth_date ?? null);
+  fill("sexo", "Sexo", saved.sexo, row.sexo ?? null);
+  fill("email", "E-mail", saved.email, row.email ?? null);
+  fill("phone", "Telefone", saved.phone, row.phone ?? null);
+  fill("pis", "PIS", saved.pis, row.pis ?? null);
+  for (const [key, label] of EMPLOYEE_TEXT_FIELDS) fill(key, label, saved[key], row[key] ?? null);
+  if (saved.salary == null && row.salary != null) { patch.salary = row.salary; labels.push("Salário"); }
+  const current = saved.profile_data && typeof saved.profile_data === "object" && !Array.isArray(saved.profile_data)
+    ? (saved.profile_data as Record<string, unknown>) : {};
+  const added: Record<string, string> = {};
+  for (const [key, label] of EMPLOYEE_PROFILE_FIELDS) {
+    const incoming = row.profile?.[key];
+    if (!isBlankField(current[key]) || isBlankField(incoming)) continue;
+    added[key] = incoming!;
+    labels.push(label);
+  }
+  if (Object.keys(added).length) patch.profile_data = { ...current, ...added };
   return { patch, labels };
 }
 

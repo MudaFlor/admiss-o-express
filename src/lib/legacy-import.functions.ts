@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logAudit } from "@/lib/audit.server";
 import { currentRegistrationDate } from "@/lib/validation/candidate-registration-date";
 import {
-  candidateCompletion, employeeCompletion, isLegacyImportOpen, LEGACY_IMPORT_MAX_ROWS, matchLegacyEmployee, parseRows,
+  candidateCompletion, EMPLOYEE_TEXT_FIELDS, employeeCompletion, isLegacyImportOpen, LEGACY_IMPORT_MAX_ROWS, matchLegacyEmployee, parseRows,
   type SavedEmployee,
 } from "@/lib/import/legacy-import";
 import { readAllRows } from "@/lib/import/read-all-rows";
@@ -74,7 +74,7 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       if (rows.length > LEGACY_IMPORT_MAX_ROWS) throw new Error(`Máximo de ${LEGACY_IMPORT_MAX_ROWS} linhas por vez.`);
       const { data: existing, error } = await readAllRows((from, to) =>
         supabase.from("employees")
-          .select("id, matricula_esocial, full_name, cpf, admission_date, position, department, termination_date, termination_reason")
+          .select("id, matricula_esocial, full_name, cpf, admission_date, position, department, termination_date, termination_reason, rg, birth_date, sexo, estado_civil, email, phone, address, contract_type, work_schedule, salary, pis, ctps, bank_info, notes, profile_data")
           .order("id").range(from, to)
       );
       if (error) throw new Error("Não foi possível conferir os cadastros existentes.");
@@ -89,9 +89,10 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
           const { patch, labels } = employeeCompletion(v, match.employee);
           if (!labels.length) { skipped.push({ line: r.line, reason: "CADASTRO JÁ EXISTE; nenhum campo em branco para completar" }); continue; }
           if (patch.cpf && cpfOwner(patch.cpf, match.employee.id)) { skipped.push({ line: r.line, reason: "CPF da planilha já pertence a outro colaborador" }); continue; }
-          const { termination_reason, ...rest } = patch;
+          const { termination_reason, profile_data, ...rest } = patch;
           const { error: updErr } = await supabase.from("employees").update({
             ...rest,
+            ...(profile_data ? { profile_data: profile_data as never } : {}),
             ...(termination_reason ? { termination_reason: termination_reason as "pedido_demissao" } : {}),
           }).eq("id", match.employee.id);
           if (updErr) { skipped.push({ line: r.line, reason: "Falha ao completar o cadastro" }); continue; }
@@ -104,16 +105,21 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
           continue;
         }
         if (v.cpf && cpfOwner(v.cpf)) { skipped.push({ line: r.line, reason: "CPF já cadastrado" }); continue; }
+        const text = Object.fromEntries(EMPLOYEE_TEXT_FIELDS.map(([key]) => [key, v[key] ?? null]));
         const { data: row, error: insErr } = await supabase.from("employees").insert({
           created_by: userId, matricula_esocial: v.matricula, full_name: v.full_name, cpf: v.cpf,
           admission_date: v.admission_date, position: v.position, department: v.department,
           termination_date: v.termination_date,
           termination_reason: v.termination_reason as "pedido_demissao" | null,
+          ...text, birth_date: v.birth_date ?? null, sexo: v.sexo ?? null, email: v.email ?? null, phone: v.phone ?? null,
+          pis: v.pis ?? null, salary: v.salary ?? null, profile_data: (v.profile ?? {}) as never,
         }).select("id").single();
         if (insErr || !row) { skipped.push({ line: r.line, reason: insErr?.code === "23505" ? "CADASTRO JÁ EXISTE" : "Falha ao gravar" }); continue; }
         saved.push({
           id: row.id, matricula_esocial: v.matricula, full_name: v.full_name, cpf: v.cpf, admission_date: v.admission_date,
           position: v.position, department: v.department, termination_date: v.termination_date, termination_reason: v.termination_reason,
+          ...text, birth_date: v.birth_date ?? null, sexo: v.sexo ?? null, email: v.email ?? null, phone: v.phone ?? null,
+          pis: v.pis ?? null, salary: v.salary ?? null, profile_data: v.profile ?? {},
         });
         created++;
         await supabase.from("employee_history").insert({

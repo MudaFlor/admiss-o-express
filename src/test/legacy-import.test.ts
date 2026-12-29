@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  candidateCompletion, employeeCompletion, isLegacyImportOpen, matchLegacyEmployee, parseRows, toIsoDate,
+  candidateCompletion, employeeCompletion, isLegacyImportOpen, matchLegacyEmployee, parseRows, parseSalary, toIsoDate,
   type EmployeeRow, type SavedEmployee,
 } from "@/lib/import/legacy-import";
 import { readAllRows } from "@/lib/import/read-all-rows";
@@ -110,6 +110,47 @@ describe("completar cadastros existentes pela importação", () => {
     const bad = employeeCompletion(row({ termination_date: "2025-12-01", termination_reason: "acordo" }), saved());
     expect(bad.patch.termination_date).toBeUndefined();
     expect(bad.patch.termination_reason).toBeUndefined();
+  });
+  it("lê todos os campos da ficha do colaborador na planilha", () => {
+    const header = "Matrícula;Nome;Admissão;Data de nascimento;Sexo;Estado civil;E-mail;Telefone;Endereço;Tipo de contrato;Jornada;Salário;PIS;CTPS;RG;Dados bancários;Observações;Nome da mãe;Naturalidade";
+    const line = "10;Ana;02/01/2026;15031990;F;Casada;ana@x.com;11999990000;Rua A, 1;CLT;44h;R$ 2.345,60;12345678901;123/0001;1234567;Banco X;Obs;Maria;Recife";
+    const v = parseRows("colaboradores", `${header}\n${line}`).rows[0]!.value!;
+    expect(v).toMatchObject({
+      birth_date: "1990-03-15", sexo: "Feminino", estado_civil: "Casada", email: "ana@x.com", phone: "(11) 99999-0000",
+      address: "Rua A, 1", contract_type: "CLT", work_schedule: "44h", salary: 2345.6, pis: "123.45678.90-1", ctps: "123/0001",
+      rg: "1234567", bank_info: "Banco X", notes: "Obs", profile: { nome_mae: "Maria", local_nascimento: "Recife" },
+    });
+  });
+  it("rejeita sexo, nascimento, salário e e-mail inválidos na planilha de colaboradores", () => {
+    const check = (col: string, val: string) =>
+      parseRows("colaboradores", `Matrícula;Nome;Admissão;${col}\n10;Ana;02/01/2026;${val}`).rows[0]!;
+    expect(check("Sexo", "X").errors).toEqual(["Sexo deve ser Masculino ou Feminino"]);
+    expect(check("Data de nascimento", "30/02/1990").errors).toEqual(["Data de nascimento inválida"]);
+    expect(check("Data de nascimento", "02/01/2026").errors).toEqual(["Nascimento deve ser anterior à admissão"]);
+    expect(check("Salário", "abc").errors).toEqual(["Salário inválido"]);
+    expect(check("E-mail", "ana").errors).toEqual(["E-mail inválido"]);
+    expect(check("Sexo", "masculino").value?.sexo).toBe("Masculino");
+  });
+  it("interpreta salários nos formatos brasileiros e simples", () => {
+    expect(parseSalary("1.500")).toBe(1500);
+    expect(parseSalary("1500,5")).toBe(1500.5);
+    expect(parseSalary("1500.75")).toBe(1500.75);
+    expect(parseSalary("-10")).toBeNull();
+  });
+  it("completa os demais campos em branco sem trocar o que o sistema já tem", () => {
+    const current = saved({ sexo: "Masculino", birth_date: null, salary: 3000, phone: " ", profile_data: { nome_mae: "Rita" } });
+    const { patch, labels } = employeeCompletion(row({
+      cpf: null, department: null, sexo: "Feminino", birth_date: "1990-03-15", salary: 1000, phone: "(11) 99999-0000",
+      address: "Rua A", profile: { nome_mae: "Maria", nome_pai: "João" },
+    }), current);
+    expect(patch).toEqual({
+      birth_date: "1990-03-15", phone: "(11) 99999-0000", address: "Rua A", profile_data: { nome_mae: "Rita", nome_pai: "João" },
+    });
+    expect(labels).toEqual(["Data de nascimento", "Telefone", "Endereço", "Nome do pai"]);
+  });
+  it("reconhece os motivos de rescisão antecipada da ficha", () => {
+    const v = parseRows("colaboradores", "Matrícula;Nome;Admissão;Data desligamento;Motivo desligamento\n10;Ana;02/01/2026;01/03/2026;Rescisão Antecipada - EMPREGADO").rows[0]!.value!;
+    expect(v.termination_reason).toBe("rescisao_antecipada_empregado");
   });
   it("completa só os campos em branco do candidato", () => {
     const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF;E-mail;Telefone;Cargo\n01/12/2026;Ana;52998224725;ana@x.com;11999990000;Caixa");

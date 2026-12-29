@@ -93,7 +93,9 @@ function ImportPage() {
           </Tabs>
           <CardTitle className="text-sm font-normal text-muted-foreground">
             Colunas: {TEMPLATE_COLUMNS[kind].join(" · ")}.{" "}
-            {kind === "colaboradores" ? "Obrigatórias: Matrícula, Nome e Admissão." : "Obrigatórias: Data de inclusão e Nome."}
+            {kind === "colaboradores"
+              ? "Obrigatórias: Matrícula, Nome e Admissão; as demais são opcionais e podem vir em qualquer ordem. Sexo aceita Masculino/Feminino ou M/F."
+              : "Obrigatórias: Data de inclusão e Nome."}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
