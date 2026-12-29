@@ -29,3 +29,10 @@ export function dateEntryError(display: string, min?: string | number, max?: str
   if (typeof max === "string" && iso > max) return `Informe uma data até ${maskDateEntry(max)}.`;
   return "";
 }
+
+/** Partial/invalid text stays in the control, never in a saved value or filter. */
+export function acceptedDateEntry(input: string, isoValue: boolean, min?: string | number, max?: string | number): string | null {
+  const display = maskDateEntry(input);
+  if (dateEntryError(display, min, max)) return null;
+  return isoValue ? dateEntryToIso(display) ?? "" : display;
+}

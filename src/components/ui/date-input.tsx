@@ -1,6 +1,6 @@
 import * as React from "react";
 import { CalendarDays } from "lucide-react";
-import { dateEntryError, dateEntryToIso, maskDateEntry } from "@/lib/date-entry";
+import { acceptedDateEntry, dateEntryError, dateEntryToIso, maskDateEntry } from "@/lib/date-entry";
 
 type Props = React.ComponentProps<"input"> & { isoValue: boolean };
 
@@ -25,9 +25,11 @@ export const DateInput = React.forwardRef<HTMLInputElement, Props>(
 
     function change(event: React.ChangeEvent<HTMLInputElement>) {
       const next = maskDateEntry(event.currentTarget.value);
-      const output = isoValue ? dateEntryToIso(next) ?? next : next;
-      emitted.current = output;
+      const output = acceptedDateEntry(next, isoValue, min, max);
       setDisplay(next);
+      field.current?.setCustomValidity(dateEntryError(next, min, max));
+      if (output === null) return;
+      emitted.current = output;
       event.currentTarget.value = output;
       onChange?.(event);
       event.currentTarget.value = next;
@@ -44,10 +46,13 @@ export const DateInput = React.forwardRef<HTMLInputElement, Props>(
             value={display} className={`${className ?? ""} pr-10`}
             aria-invalid={touched && !!error || props["aria-invalid"]}
             aria-describedby={touched && error ? [props["aria-describedby"], errorId].filter(Boolean).join(" ") : props["aria-describedby"]}
+            onInvalid={(event) => { setTouched(true); props.onInvalid?.(event); }}
             onChange={change} onBlur={(event) => {
               setTouched(true);
+              const output = acceptedDateEntry(display, isoValue, min, max);
+              if (output === null) return;
               const shown = event.currentTarget.value;
-              event.currentTarget.value = emitted.current;
+              event.currentTarget.value = output;
               onBlur?.(event);
               event.currentTarget.value = shown;
             }} />
@@ -59,7 +64,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, Props>(
             value={dateEntryToIso(display) ?? ""} min={min} max={max}
             onChange={change} />
         </span>
-        {name && <input type="hidden" name={name} value={isoValue ? dateEntryToIso(display) ?? display : display} disabled={props.disabled} />}
+        {name && <input type="hidden" name={name} value={acceptedDateEntry(display, isoValue, min, max) ?? ""} disabled={props.disabled} />}
         {touched && error && <span id={errorId} className="mt-1 block text-xs text-destructive">{error}</span>}
       </span>
     );
