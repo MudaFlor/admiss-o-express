@@ -27,7 +27,7 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
     if (!isHr) throw new Error("Acesso restrito ao RH.");
 
     const skipped: { line: number; reason: string }[] = [];
-    const completed: { line: number; fields: string[]; by: "matricula" | "nome" | "cpf" }[] = [];
+    const completed: { line: number; fields: string[]; by: "matricula" | "nome" | "cpf"; ignored?: string[] }[] = [];
     let created = 0;
 
     if (data.kind === "candidatos") {
@@ -81,14 +81,26 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
       const saved: SavedEmployee[] = existing ?? [];
       const cpfOwner = (cpf: string, exceptId?: string) => saved.some((e) => e.id !== exceptId && (e.cpf ?? "").replace(/\D/g, "") === cpf);
       for (const r of rows) {
-        if (!r.value) { skipped.push({ line: r.line, reason: r.errors.join("; ") }); continue; }
-        const v = r.value;
+        // Linha com erro só em campos: vale apenas para completar uma matrícula já cadastrada, ignorando os campos inválidos.
+        const v = r.value ?? r.lenient;
+        if (!v) { skipped.push({ line: r.line, reason: r.errors.join("; ") }); continue; }
         const match = matchLegacyEmployee(v, saved);
         if (match.kind === "ignorar") { skipped.push({ line: r.line, reason: match.reason }); continue; }
+        if (!r.value && !(match.kind === "completar" && match.by === "matricula")) {
+          skipped.push({ line: r.line, reason: `${r.errors.join("; ")} (matrícula ainda não cadastrada)` }); continue;
+        }
         if (match.kind === "completar") {
           const { patch, labels } = employeeCompletion(v, match.employee);
-          if (!labels.length) { skipped.push({ line: r.line, reason: "CADASTRO JÁ EXISTE; nenhum campo em branco para completar" }); continue; }
-          if (patch.cpf && cpfOwner(patch.cpf, match.employee.id)) { skipped.push({ line: r.line, reason: "CPF da planilha já pertence a outro colaborador" }); continue; }
+          const ignored = r.value ? [] : [...r.errors];
+          if (patch.cpf && cpfOwner(patch.cpf, match.employee.id)) {
+            if (match.by !== "matricula") { skipped.push({ line: r.line, reason: "CPF da planilha já pertence a outro colaborador" }); continue; }
+            delete patch.cpf;
+            labels.splice(labels.indexOf("CPF"), 1);
+            ignored.push("CPF da planilha já pertence a outro colaborador");
+          }
+          if (!labels.length) {
+            skipped.push({ line: r.line, reason: ["CADASTRO JÁ EXISTE; nenhum campo em branco para completar", ...ignored].join("; ") }); continue;
+          }
           const { termination_reason, profile_data, ...rest } = patch;
           const { error: updErr } = await supabase.from("employees").update({
             ...rest,
@@ -97,7 +109,7 @@ export const importLegacyRecords = createServerFn({ method: "POST" })
           }).eq("id", match.employee.id);
           if (updErr) { skipped.push({ line: r.line, reason: "Falha ao completar o cadastro" }); continue; }
           Object.assign(match.employee, patch);
-          completed.push({ line: r.line, fields: labels, by: match.by });
+          completed.push({ line: r.line, fields: labels, by: match.by, ...(ignored.length ? { ignored } : {}) });
           await supabase.from("employee_history").insert({
             employee_id: match.employee.id, kind: "atualizacao", actor_user_id: userId,
             description: `Cadastro completado pela importação de dados antigos: ${labels.join(", ")}.`,

@@ -92,8 +92,8 @@ describe("completar cadastros existentes pela importação", () => {
   it("inclui como novo quando nem matrícula nem nome existem", () => {
     expect(matchLegacyEmployee(row({ matricula: "77", full_name: "Bia" }), [saved()])).toEqual({ kind: "novo" });
   });
-  it("não completa quando a matrícula pertence a outro nome ou outro CPF", () => {
-    expect(matchLegacyEmployee(row({ full_name: "Bia" }), [saved()]).kind).toBe("ignorar");
+  it("mescla pela matrícula mesmo com outro nome, mas não com outro CPF", () => {
+    expect(matchLegacyEmployee(row({ full_name: "Bia" }), [saved()])).toMatchObject({ kind: "completar", by: "matricula" });
     expect(matchLegacyEmployee(row(), [saved({ cpf: "11144477735" })]).kind).toBe("ignorar");
   });
   it("não completa pelo nome quando há homônimos ou outra admissão", () => {
@@ -151,6 +151,20 @@ describe("completar cadastros existentes pela importação", () => {
   it("reconhece os motivos de rescisão antecipada da ficha", () => {
     const v = parseRows("colaboradores", "Matrícula;Nome;Admissão;Data desligamento;Motivo desligamento\n10;Ana;02/01/2026;01/03/2026;Rescisão Antecipada - EMPREGADO").rows[0]!.value!;
     expect(v.termination_reason).toBe("rescisao_antecipada_empregado");
+  });
+  it("mantém os dados válidos da linha quando só alguns campos são inválidos", () => {
+    const r = parseRows("colaboradores", "Matrícula;Nome;Admissão;CPF;Sexo;Telefone;E-mail\n10;José da Silva;99/99/2026;123;X;11999990000;ruim").rows[0]!;
+    expect(r.value).toBeNull();
+    expect(r.errors).toEqual(["CPF inválido", "Data de admissão inválida", "Sexo deve ser Masculino ou Feminino", "E-mail inválido"]);
+    expect(r.lenient).toMatchObject({ matricula: "10", cpf: null, admission_date: "", sexo: null, email: null, phone: "(11) 99999-0000" });
+    expect(matchLegacyEmployee(r.lenient!, [saved()])).toMatchObject({ kind: "completar", by: "matricula" });
+    expect(employeeCompletion(r.lenient!, saved()).patch).toEqual({ phone: "(11) 99999-0000" });
+  });
+  it("aceita nome em branco quando a matrícula já existe e recusa linha sem matrícula", () => {
+    const blank = parseRows("colaboradores", "Matrícula;Nome;Admissão;Telefone\n10;;02/01/2026;11999990000").rows[0]!;
+    expect(matchLegacyEmployee(blank.lenient!, [saved()])).toMatchObject({ kind: "completar", by: "matricula" });
+    const noId = parseRows("colaboradores", "Matrícula;Nome;Admissão;Sexo\n;Ana;02/01/2026;X").rows[0]!;
+    expect(noId.lenient).toBeNull();
   });
   it("completa só os campos em branco do candidato", () => {
     const { rows } = parseRows("candidatos", "Data de inclusão;Nome;CPF;E-mail;Telefone;Cargo\n01/12/2026;Ana;52998224725;ana@x.com;11999990000;Caixa");

@@ -44,6 +44,8 @@ function ImportPage() {
   }, [kind, text]);
   const ok = preview?.rows.filter((r) => r.value).length ?? 0;
   const bad = (preview?.rows.length ?? 0) - ok;
+  // Linhas de colaborador com erro só em campos: ainda completam uma matrícula já cadastrada.
+  const partial = preview?.rows.filter((r) => !r.value && r.lenient).length ?? 0;
 
   const mut = useMutation({
     mutationFn: () => run({ data: { kind, text } }),
@@ -119,7 +121,9 @@ function ImportPage() {
             <p className="text-sm text-destructive">Faltam colunas obrigatórias no cabeçalho.</p>
           ) : preview ? (
             <div className="space-y-2">
-              <p className="text-sm">{ok} linha(s) prontas · <span className={bad ? "text-destructive" : ""}>{bad} com erro (serão ignoradas)</span></p>
+              <p className="text-sm">{ok} linha(s) prontas · <span className={bad ? "text-destructive" : ""}>{bad} com erro{partial > 0
+                ? ` (${partial} com matrícula: se ela já estiver cadastrada, só os campos inválidos são ignorados; as demais linhas com erro são ignoradas)`
+                : " (serão ignoradas)"}</span></p>
               {preview.rows.length > LEGACY_IMPORT_MAX_ROWS && (
                 <p className="text-sm text-destructive">Máximo de {LEGACY_IMPORT_MAX_ROWS} linhas por vez; divida a planilha.</p>
               )}
@@ -132,10 +136,10 @@ function ImportPage() {
           ) : null}
           <div className="flex items-center gap-3">
             <Button
-              disabled={!ok || mut.isPending || (preview?.rows.length ?? 0) > LEGACY_IMPORT_MAX_ROWS}
+              disabled={!(ok + partial) || mut.isPending || (preview?.rows.length ?? 0) > LEGACY_IMPORT_MAX_ROWS}
               onClick={() => mut.mutate()}
             >
-              {mut.isPending ? "Importando…" : `Importar ou completar ${ok} cadastro(s)`}
+              {mut.isPending ? "Importando…" : `Importar ou completar ${ok} cadastro(s)${partial ? ` + ${partial} com ressalva` : ""}`}
             </Button>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <ShieldCheck className="h-4 w-4" />Somente RH · dados já preenchidos nunca são alterados; só campos em branco são completados · registrado na auditoria
@@ -149,6 +153,7 @@ function ImportPage() {
                   {result.completed.map((c) => (
                     <li key={c.line}>
                       Linha {c.line}: completado ({c.fields.join(", ")}) · identificado {c.by === "matricula" ? "pela matrícula" : c.by === "nome" ? "pelo nome" : "pelo CPF no mês de inclusão"}
+                      {"ignored" in c && c.ignored?.length ? ` · campos ignorados: ${c.ignored.join("; ")}` : ""}
                     </li>
                   ))}
                 </ul>

@@ -147,7 +147,8 @@ export type EmployeeExtra = Partial<Record<EmployeeTextKey, string | null>> & {
   birth_date?: string | null; sexo?: string | null; email?: string | null; phone?: string | null; pis?: string | null;
   salary?: number | null; profile?: Partial<Record<EmployeeProfileKey, string>>;
 };
-export type ParsedRow<T> = { line: number; value: T | null; errors: string[] };
+/** `lenient`: linha de colaborador com erro só em campos; os inválidos vêm vazios e ela serve apenas para completar uma matrícula já cadastrada. */
+export type ParsedRow<T> = { line: number; value: T | null; errors: string[]; lenient?: T | null };
 
 function mapHeader(kind: ImportKind, header: string[]) {
   const idx: Record<string, number> = {};
@@ -169,7 +170,7 @@ export function parseRows(kind: ImportKind, text: string) {
   if (missing.length) return { rows: [], missing };
   const get = (cells: string[], f: string) => { const i = idx[f]; return i === undefined ? "" : (cells[i] ?? "").trim(); };
   const seenKey = new Set<string>();
-  const rows = body.map((cells, n) => {
+  const rows = body.map((cells, n): ParsedRow<CandidateRow> | ParsedRow<EmployeeRow> => {
     const errors: string[] = [];
     const line = n + 2;
     const name = get(cells, "full_name");
@@ -198,8 +199,9 @@ export function parseRows(kind: ImportKind, text: string) {
       return { line, value, errors };
     }
     const matricula = get(cells, "matricula");
-    if (!matricula) errors.push("Matrícula obrigatória");
-    else { const k = matricula.toLowerCase(); if (seenKey.has(k)) errors.push("Matrícula repetida na planilha"); seenKey.add(k); }
+    let fatal = false; // sem matrícula utilizável a linha não identifica ninguém
+    if (!matricula) { errors.push("Matrícula obrigatória"); fatal = true; }
+    else { const k = matricula.toLowerCase(); if (seenKey.has(k)) { errors.push("Matrícula repetida na planilha"); fatal = true; } seenKey.add(k); }
     const adm = toIsoDate(get(cells, "admission_date"));
     if (!adm) errors.push("Data de admissão inválida");
     const termRaw = get(cells, "termination_date");
@@ -216,8 +218,8 @@ export function parseRows(kind: ImportKind, text: string) {
     const sexRaw = get(cells, "sexo");
     const sexo = sexRaw ? SEX[strip(sexRaw)] ?? null : null;
     if (sexRaw && !sexo) errors.push("Sexo deve ser Masculino ou Feminino");
-    const email = get(cells, "email") || null;
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("E-mail inválido");
+    let email = get(cells, "email") || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errors.push("E-mail inválido"); email = null; }
     const pisRaw = get(cells, "pis").replace(/\D/g, "");
     if (pisRaw.length > 11) errors.push("PIS deve ter 11 algarismos");
     const pis = pisRaw && pisRaw.length <= 11 ? formatPis(pisRaw.padStart(11, "0")) : null;
@@ -229,20 +231,23 @@ export function parseRows(kind: ImportKind, text: string) {
     for (const [key, label] of EMPLOYEE_TEXT_FIELDS) {
       const v = get(cells, key);
       if (v.length > MAX_TEXT) errors.push(`${label} muito longo`);
-      text[key] = v || null;
+      text[key] = v && v.length <= MAX_TEXT ? v : null;
     }
     const profile: Partial<Record<EmployeeProfileKey, string>> = {};
     for (const [key, label] of EMPLOYEE_PROFILE_FIELDS) {
       const v = get(cells, key);
       if (v.length > MAX_TEXT) errors.push(`${label} muito longo`);
-      if (v) profile[key] = v;
+      else if (v) profile[key] = v;
     }
-    const value: EmployeeRow | null = errors.length ? null : {
-      matricula, full_name: name, cpf, admission_date: adm!, position: get(cells, "position") || null,
-      department: get(cells, "department") || null, termination_date: term, termination_reason: reason,
-      ...text, birth_date: birth, sexo, email, phone: phoneRaw ? formatPhone(phoneRaw) : null, pis, salary, profile,
+    // Só valores válidos; cada campo com erro fica vazio (sem erros, é a linha inteira).
+    const fields: EmployeeRow = {
+      matricula, full_name: name.length < 2 ? "" : name, cpf: cpf && isValidCpf(cpf) ? cpf : null, admission_date: adm ?? "",
+      position: get(cells, "position") || null, department: get(cells, "department") || null,
+      termination_date: term && adm && term < adm ? null : term, termination_reason: reason,
+      ...text, birth_date: birth && adm && birth >= adm ? null : birth, sexo, email,
+      phone: phoneRaw ? formatPhone(phoneRaw) : null, pis, salary, profile,
     };
-    return { line, value, errors };
+    return { line, value: errors.length ? null : fields, errors, lenient: errors.length && !fatal ? fields : null };
   });
   return { rows, missing };
 }
@@ -279,9 +284,7 @@ export function matchLegacyEmployee(row: EmployeeRow, saved: SavedEmployee[]): E
   const byId = saved.find((e) => !isBlankField(e.matricula_esocial) && sameMatricula(e.matricula_esocial, row.matricula));
   if (byId) {
     if (cpfConflict(byId)) return { kind: "ignorar", reason: "Matrícula já cadastrada com outro CPF; confira antes de completar" };
-    const sameCpf = !!row.cpf && digits(byId.cpf) === row.cpf;
-    if (normalizePersonName(byId.full_name) !== name && !sameCpf)
-      return { kind: "ignorar", reason: "Matrícula já cadastrada com outro nome; confira antes de completar" };
+    // Matrícula igual basta para mesclar (decisão da Marta): o nome do sistema é mantido mesmo se o da planilha for outro.
     return { kind: "completar", employee: byId, by: "matricula" };
   }
 
@@ -315,7 +318,7 @@ export function employeeCompletion(row: EmployeeRow, saved: SavedEmployee): { pa
   fill("cpf", "CPF", saved.cpf, row.cpf);
   fill("position", "Cargo", saved.position, row.position);
   fill("department", "Departamento", saved.department, row.department);
-  const admission = saved.admission_date ?? row.admission_date;
+  const admission = saved.admission_date || row.admission_date;
   if (!row.termination_date || row.termination_date >= admission)
     fill("termination_date", "Data de desligamento", saved.termination_date, row.termination_date);
   // Motivo só entra quando o colaborador está (ou ficará) desligado.
