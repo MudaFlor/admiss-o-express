@@ -113,6 +113,19 @@ export function uniqueNumerologyPeople<T extends NumerologyPerson>(rows: T[]): T
   });
 }
 
+export type NumerologyEmployeeStatusFilter = "todos" | "ativos" | "inativos";
+
+type NumerologyStatusPerson = {
+  tipo: "candidato" | "colaborador";
+  situacao: "ativo" | "inativo" | null;
+};
+
+/** Ao filtrar por situação, mostra somente colaboradores; candidatos ficam de fora. */
+export function matchesNumerologyEmployeeStatus(row: NumerologyStatusPerson, status: NumerologyEmployeeStatusFilter): boolean {
+  if (status === "todos") return true;
+  return row.tipo === "colaborador" && row.situacao === (status === "ativos" ? "ativo" : "inativo");
+}
+
 function validDate(year: number, month: number, day: number): boolean {
   if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
   const date = new Date(Date.UTC(year, month - 1, day));

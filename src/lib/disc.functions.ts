@@ -8,6 +8,7 @@ import { isV2Set, nextQuestionSet, profileAnswersSchema, profileIntroSchema, que
 import { calculateBirthNumerology, uniqueNumerologyPeople } from "@/lib/profile/numerology";
 import { consolidateFicha } from "@/lib/ficha-consolidation";
 import { readAllRows } from "@/lib/import/read-all-rows";
+import { isEmployeeActive } from "@/lib/employee-status";
 
 const Target = z
   .object({ candidate_id: z.string().uuid().optional(), employee_id: z.string().uuid().optional() })
@@ -241,7 +242,7 @@ export const searchProfilePeople = createServerFn({ method: "POST" })
   });
 
 type NumerologyCandidate = { id: string; full_name: string; position: string | null; form_data: unknown };
-type NumerologyEmployee = { id: string; full_name: string; position: string | null; birth_date: string | null };
+type NumerologyEmployee = { id: string; full_name: string; position: string | null; birth_date: string | null; termination_date: string | null };
 type NumerologyDocument = { id: string; candidate_id: string; type: string; dependent_id: string | null; ocr_data: unknown };
 
 function record(value: unknown): Record<string, unknown> {
@@ -258,7 +259,7 @@ export const listNumerologyProfiles = createServerFn({ method: "POST" })
       readAllRows<NumerologyCandidate>((from, to) => context.supabase
         .from("candidates").select("id, full_name, position, form_data").order("id").range(from, to)),
       readAllRows<NumerologyEmployee>((from, to) => context.supabase
-        .from("employees").select("id, full_name, position, birth_date").order("id").range(from, to)),
+        .from("employees").select("id, full_name, position, birth_date, termination_date").order("id").range(from, to)),
       readAllRows<NumerologyDocument>((from, to) => context.supabase
         .from("documents").select("id, candidate_id, type, dependent_id, ocr_data")
         .in("type", ["rg", "cnh", "cpf", "titulo_eleitor"]).is("deleted_at", null).order("id").range(from, to)),
@@ -284,6 +285,7 @@ export const listNumerologyProfiles = createServerFn({ method: "POST" })
         tipo: "candidato" as const,
         nome: candidate.full_name,
         cargo: candidate.position ?? "",
+        situacao: null,
         numerology: calculateBirthNumerology(birth),
       };
     });
@@ -292,6 +294,7 @@ export const listNumerologyProfiles = createServerFn({ method: "POST" })
       tipo: "colaborador" as const,
       nome: employee.full_name,
       cargo: employee.position ?? "",
+      situacao: isEmployeeActive(employee) ? "ativo" as const : "inativo" as const,
       numerology: calculateBirthNumerology(employee.birth_date),
     }));
     return uniqueNumerologyPeople([...employeeRows, ...candidateRows]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBirthNumerology, NUMEROLOGY_MEANINGS, parseBirthDate, uniqueNumerologyPeople } from "./numerology";
+import { calculateBirthNumerology, matchesNumerologyEmployeeStatus, NUMEROLOGY_MEANINGS, parseBirthDate, uniqueNumerologyPeople } from "./numerology";
 
 describe("tendência numerológica pela data completa", () => {
   it("soma dia, mês e ano até chegar a 8", () => {
@@ -115,5 +115,29 @@ describe("pessoas únicas na tendência numerológica", () => {
     const withoutBirth = { ...employee, numerology: null };
     const alsoWithoutBirth = { ...sameCandidate, numerology: null };
     expect(uniqueNumerologyPeople([withoutBirth, alsoWithoutBirth])).toHaveLength(2);
+  });
+});
+
+describe("filtro por situação do colaborador", () => {
+  const candidate = { tipo: "candidato" as const, situacao: null };
+  const active = { tipo: "colaborador" as const, situacao: "ativo" as const };
+  const inactive = { tipo: "colaborador" as const, situacao: "inativo" as const };
+
+  it("mantém candidatos e colaboradores quando todas as situações estão selecionadas", () => {
+    expect(matchesNumerologyEmployeeStatus(candidate, "todos")).toBe(true);
+    expect(matchesNumerologyEmployeeStatus(active, "todos")).toBe(true);
+    expect(matchesNumerologyEmployeeStatus(inactive, "todos")).toBe(true);
+  });
+
+  it("mostra somente colaboradores ativos", () => {
+    expect(matchesNumerologyEmployeeStatus(candidate, "ativos")).toBe(false);
+    expect(matchesNumerologyEmployeeStatus(active, "ativos")).toBe(true);
+    expect(matchesNumerologyEmployeeStatus(inactive, "ativos")).toBe(false);
+  });
+
+  it("mostra somente colaboradores inativos", () => {
+    expect(matchesNumerologyEmployeeStatus(candidate, "inativos")).toBe(false);
+    expect(matchesNumerologyEmployeeStatus(active, "inativos")).toBe(false);
+    expect(matchesNumerologyEmployeeStatus(inactive, "inativos")).toBe(true);
   });
 });

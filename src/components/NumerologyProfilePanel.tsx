@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listNumerologyProfiles } from "@/lib/disc.functions";
 import { NumerologyConsultation, personKey, type ConsultationPrefill } from "@/components/NumerologyConsultation";
-import { NUMEROLOGY_ETHICS_NOTICE, NUMEROLOGY_MEANINGS, type NumerologyNumber } from "@/lib/profile/numerology";
+import { matchesNumerologyEmployeeStatus, NUMEROLOGY_ETHICS_NOTICE, NUMEROLOGY_MEANINGS, type NumerologyEmployeeStatusFilter, type NumerologyNumber } from "@/lib/profile/numerology";
 
 type Item = Awaited<ReturnType<typeof listNumerologyProfiles>>[number];
 const NUMBERS = Object.keys(NUMEROLOGY_MEANINGS).map(Number) as NumerologyNumber[];
@@ -21,6 +21,7 @@ export function NumerologyProfilePanel() {
   const [search, setSearch] = useState("");
   const [tipo, setTipo] = useState("todos");
   const [numero, setNumero] = useState("todos");
+  const [situacao, setSituacao] = useState<NumerologyEmployeeStatusFilter>("todos");
   const [openId, setOpenId] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<ConsultationPrefill | null>(null);
 
@@ -29,12 +30,13 @@ export function NumerologyProfilePanel() {
     if (search && !text.includes(search.trim().toLocaleLowerCase("pt-BR"))) return false;
     if (tipo !== "todos" && row.tipo !== tipo) return false;
     if (numero !== "todos" && row.numerology?.number !== Number(numero)) return false;
+    if (!matchesNumerologyEmployeeStatus(row, situacao)) return false;
     return true;
-  }), [q.data, search, tipo, numero]);
+  }), [q.data, search, tipo, numero, situacao]);
   const withProfile = rows.filter((row) => row.numerology);
   const missing = rows.filter((row) => !row.numerology);
   const totalMissing = (q.data ?? []).filter((row) => !row.numerology).length;
-  const hasFilters = Boolean(search || tipo !== "todos" || numero !== "todos");
+  const hasFilters = Boolean(search || tipo !== "todos" || numero !== "todos" || situacao !== "todos");
 
   return (
     <div className="space-y-5 pt-4">
@@ -67,7 +69,15 @@ export function NumerologyProfilePanel() {
           <SelectTrigger aria-label="Filtrar por número" className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="todos">Todos os números</SelectItem>{NUMBERS.map((number) => <SelectItem key={number} value={String(number)}>Número {number}</SelectItem>)}</SelectContent>
         </Select>
-        {hasFilters && <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setTipo("todos"); setNumero("todos"); }}><X className="mr-1 h-3 w-3" /> Limpar</Button>}
+        <Select value={situacao} onValueChange={(value) => setSituacao(value as NumerologyEmployeeStatusFilter)}>
+          <SelectTrigger aria-label="Filtrar por situação do colaborador" className="w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todas as situações</SelectItem>
+            <SelectItem value="ativos">Colaboradores ativos</SelectItem>
+            <SelectItem value="inativos">Colaboradores inativos</SelectItem>
+          </SelectContent>
+        </Select>
+        {hasFilters && <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setTipo("todos"); setNumero("todos"); setSituacao("todos"); }}><X className="mr-1 h-3 w-3" /> Limpar</Button>}
       </div>
 
       {q.isLoading ? <p className="text-sm text-muted-foreground">Calculando tendências…</p>
