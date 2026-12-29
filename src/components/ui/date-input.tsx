@@ -43,7 +43,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, Props>(
             if (typeof ref === "function") ref(node);
             else if (ref) ref.current = node;
           }} type="text" inputMode="numeric" placeholder={props.placeholder ?? "DD/MM/AAAA"}
-            value={display} className={`${className ?? ""} pr-10`}
+            value={display} className={`${className ?? ""} pr-10 aria-[invalid=true]:border-destructive`}
             aria-invalid={touched && !!error || props["aria-invalid"]}
             aria-describedby={touched && error ? [props["aria-describedby"], errorId].filter(Boolean).join(" ") : props["aria-describedby"]}
             onInvalid={(event) => { setTouched(true); props.onInvalid?.(event); }}
