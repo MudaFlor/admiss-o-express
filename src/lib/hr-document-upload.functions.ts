@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fail } from "@/lib/errors";
+import { fail, failDocumentUpload } from "@/lib/errors";
 import { logAudit } from "@/lib/audit.server";
 import { isAllowedExtension } from "@/lib/upload-rules";
 
@@ -83,7 +83,7 @@ export const finalizeHrDocumentUpload = createServerFn({ method: "POST" })
       status: "pendente",
       label: "Enviado pelo RH",
     }).select("id").single();
-    if (error) fail(error);
+    if (error) failDocumentUpload(error, data.type);
     if (!doc) throw new Error("Falha ao salvar documento");
 
     if (data.type !== "aso") {
