@@ -11,7 +11,7 @@
 - Candidate submission validation lives in a shared pure module used by the portal and server, so required contact data and CTPS cannot diverge between them.
 - Preserve document OCR and evidence unchanged; store candidate-reviewed document values separately in form_data.documentos_revisados to distinguish extraction from declarations.
 - All candidate-facing correction and invitation links use the shared public-url helper so editor origins never reach candidates.
-- Document uniqueness applies only to active single-file holder types; course, vaccination and dependent types permit multiple rows to match the upload handler.
+- Document uniqueness applies only to active single-file holder types; course, vaccination, ASO and dependent types permit multiple rows to match the upload handler.
 - Dashboard and management pipeline counts use the shared pure status counter so all candidate statuses are initialized and totals remain consistent.
 - Employee creation/import and registration edits validate through the shared employee-ID rules; a database trigger and normalized unique index enforce registration even for concurrent or direct writes while preserving legacy records.
 - Dependent records derive certificate details from linked document OCR and separate reviewed values; keep DNV distinct from civil registration and use existing authorized document actions instead of copying files.- Profile analysis reuses disc_assessments with kind='perfil_aberto'; new cycles use the fixed 'ccc-1' question set (versioned v2 analysis) so results compare over time, legacy rows keep their original renderer, AI runs only on an explicit HR action, and failures never discard answers.
